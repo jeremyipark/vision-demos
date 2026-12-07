@@ -1,0 +1,6 @@
+# Repo-wide rules live in ../.gitignore. No media in the repo: `data/` holds
+# your clips, the cache and the outputs; only `data/input/.gitkeep` is tracked.
+data/*
+!data/input/
+data/input/*
+!data/input/.gitkeep

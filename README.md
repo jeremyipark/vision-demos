@@ -14,6 +14,7 @@ Real-world computer vision demos.
 | **[deadlift](deadlift/)** | Counts deadlift reps and classifies each rep's back as straight or rounded, with the probability. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) + [`gemma-4-26b-a4b-it`](https://vlm.run/gateway/models/google-gemma-4-26b-a4b-it) |
 | **[basketball](basketball/)** | Calls every shot a make or a miss by following the ball through the rim, and plots each shot on a court from above with the FG%. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 | **[golf](golf/)** | Breaks down one golf swing filmed from behind: segments the club and traces the clubhead's path, follows the ball off the tee, follows the swing's phases on a live timeline, and times its tempo. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
+| **[sitting_broad_jump](sitting_broad_jump/)** | Finds every seated broad jump in a clip and measures it in meters, with a weight plate in shot as the ruler. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 
 
 ### Rock Climbing 3D
@@ -72,6 +73,12 @@ Real-world computer vision demos.
   <a href="golf/"><img src="golf/readme_images/golf_demo_thumbnail.jpg" width="360" alt="The golfer holding the finish, with the pose overlay, the clubhead path traced in green and the ball's flight in white up to its ring; below, the live timeline in four colored phases with impact marked, and a 2.1 : 1 tempo from a 0.63 s backswing and 0.30 s downswing"></a>
 </p>
 
+### Sitting Broad Jump
+
+<p align="center">
+  <a href="sitting_broad_jump/"><img src="sitting_broad_jump/readme_images/sitting_broad_jump_demo_thumbnail.jpg" width="600" alt="The fifth seated broad jump just after landing, with a tape along the floor from the start to the rear heel labelled 2.72 m; below, all five jumps as dots on a number line, the best at 2.81 m in green"></a>
+</p>
+
 ### Running
 
 <p align="center">
@@ -95,7 +102,7 @@ conda env create -f environment.yml && conda activate vision-demos   # or: pip i
 python app.py                                                        # -> http://127.0.0.1:7860
 ```
 
-Upload a clip, trim it, analyze. No API key needed (anonymous, rate-limited tier); paste a [VLM Run](https://app.vlm.run) key or set `VLMRUN_API_KEY` for higher limits. `rock_climbing_3d` (it needs a LiDAR capture), `push_ups` and `golf` aren't in the app. ffmpeg is required.
+Upload a clip, trim it, analyze. No API key needed (anonymous, rate-limited tier); paste a [VLM Run](https://app.vlm.run) key or set `VLMRUN_API_KEY` for higher limits. `rock_climbing_3d` (it needs a LiDAR capture), `push_ups`, `golf` and `sitting_broad_jump` aren't in the app. ffmpeg is required.
 
 ## License
 
