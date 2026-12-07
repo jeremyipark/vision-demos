@@ -1,4 +1,4 @@
-# sitting_broad_jump
+# seated_broad_jump
 
 Finds every **seated broad jump** in a side-on clip and measures it in
 **meters**, with a weight plate in shot as the ruler. Two models through the
@@ -14,7 +14,7 @@ How it works: [how-it-works.md](how-it-works.md).
 The output is a 1080×1080 highlight reel of the jumps back to back: the clip on
 top with a tape along the floor, and a number line below with a dot per jump.
 
-![The third seated broad jump in mid-air, about halfway: a green tape running out along the floor from the start toward the athlete's feet, and the plate ruler tinted and outlined in blue; below, the first two jumps as dots on a number line, then the jump count, longest and average jump](readme_images/sitting_broad_jump_demo_thumbnail.jpg)
+![The third seated broad jump in mid-air, about halfway: a green tape running out along the floor from the start toward the athlete's feet, and the plate ruler tinted and outlined in blue; below, the first two jumps as dots on a number line, then the jump count, longest and average jump](readme_images/seated_broad_jump_demo_thumbnail.jpg)
 
 ## Run it
 
@@ -31,7 +31,7 @@ top with a tape along the floor, and a number line below with a dot per jump.
 
    ```bash
    conda env create -f environment.yml
-   conda activate sitting_broad_jump
+   conda activate seated_broad_jump
    ```
 
 4. **Add clips** to `data/input/`, one round each, filmed side-on from a level

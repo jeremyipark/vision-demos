@@ -1,9 +1,9 @@
-# conda env create -f environment.yml && conda activate sitting_broad_jump
+# conda env create -f environment.yml && conda activate seated_broad_jump
 #
 # HDR clips need a Vulkan device for libplacebo to tone-map on. On macOS that
 # is `conda install -c conda-forge moltenvk`; elsewhere it is the system's own
 # driver. SDR clips need neither.
-name: sitting_broad_jump
+name: seated_broad_jump
 channels:
   - conda-forge
 dependencies:
