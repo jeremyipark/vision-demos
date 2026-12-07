@@ -14,7 +14,7 @@ How it works: [how-it-works.md](how-it-works.md).
 The output is a 1080×1080 highlight reel of the jumps back to back: the clip on
 top with a tape along the floor, and a number line below with a dot per jump.
 
-![The fifth seated broad jump just after landing, with a tape along the floor from the start to the rear heel labelled 2.72 m; below, all five jumps as dots on a number line, the best at 2.81 m in green](readme_images/sitting_broad_jump_demo_thumbnail.jpg)
+![The second seated broad jump just after landing, the athlete walking off frame, with a tape along the floor from the start to the rear heel labelled 2.61 m; below, the first two jumps as dots on a number line](readme_images/sitting_broad_jump_demo_thumbnail.jpg)
 
 ## Run it
 
