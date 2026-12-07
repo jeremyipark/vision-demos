@@ -76,7 +76,7 @@ Real-world computer vision demos.
 ### Sitting Broad Jump
 
 <p align="center">
-  <a href="sitting_broad_jump/"><img src="sitting_broad_jump/readme_images/sitting_broad_jump_demo_thumbnail.jpg" width="600" alt="The second seated broad jump just after landing, the athlete walking off frame, with a tape along the floor from the start to the rear heel labelled 2.61 m; below, the first two jumps as dots on a number line"></a>
+  <a href="sitting_broad_jump/"><img src="sitting_broad_jump/readme_images/sitting_broad_jump_demo_thumbnail.jpg" width="600" alt="The third seated broad jump in mid-air, about halfway: a green tape running out along the floor from the start toward the athlete's feet, and the plate ruler tinted and outlined in blue; below, the first two jumps as dots on a number line, then the jump count, longest and average jump"></a>
 </p>
 
 ### Running

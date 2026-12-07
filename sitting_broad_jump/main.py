@@ -255,13 +255,15 @@ def run_clip(api_key: str, clip: Path) -> dict:
     raw = run_dir / "_raw.mp4"
     t0 = time.perf_counter()
     spans = (render.highlight_spans(analysis, info.n_frames, before=cfg.HIGHLIGHT_BEFORE_SECONDS,
-                                    after=cfg.HIGHLIGHT_AFTER_SECONDS)
+                                    after=cfg.HIGHLIGHT_AFTER_SECONDS,
+                                    exit_hold=cfg.HIGHLIGHT_EXIT_SECONDS)
              if cfg.HIGHLIGHTS and analysis.jumps else None)
     if spans:
         kept = sum(b - a for a, b in spans) / info.fps
         console.print(f"  highlight reel: {len(spans)} jumps, {kept:.1f}s of {info.duration:.1f}s")
     stats = render.render(export_info, by_index=posed["by_index"], analysis=analysis,
-                          ground=ground, n_frames=info.n_frames, dst=raw, cfg=cfg, console=console,
+                          ground=ground, plate=plate, n_frames=info.n_frames, dst=raw, cfg=cfg,
+                          console=console,
                           spans=spans)
     render_seconds = time.perf_counter() - t0
     out_video = run_dir / f"{clip.stem}_broad_jump.mp4"

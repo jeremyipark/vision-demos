@@ -1,4 +1,4 @@
-"""The bottom panel: a number line in meters, a dot per jump as it lands."""
+"""The bottom panel: a number line in meters with a dot per jump as it lands, stats below."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ BG = "#14161a"
 FG = "#f2f4f7"
 MUTED = "#8b9199"
 GRID = "#2b3038"
-FULL = "#51cf66"      # the best jump
-ACCENT = "#28a0ff"    # every other jump, and the tape on the video
+FULL = "#51cf66"      # the longest jump, and the tape on the video
+ACCENT = "#28a0ff"    # every other jump
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -114,14 +114,13 @@ def _draw_credit(panel, font, *, cfg, scale: float, footer: int) -> None:
 
 
 def _axis_range(distances: list[float]) -> tuple[float, float, float]:
-    """``(lo, hi, label_step)`` in meters: the jumps with room either side, never under ~20 cm."""
+    """``(lo, hi, label_step)`` in meters: fit to the shortest and longest jump, a dot's room either side."""
     if not distances:
         return 0.0, 2.0, 0.5
     lo, hi = min(distances), max(distances)
-    span = max(hi - lo, 0.12)
-    mid = (lo + hi) / 2
-    lo, hi = mid - span * 0.8, mid + span * 0.8
-    step = 0.05 if hi - lo <= 0.6 else 0.1 if hi - lo <= 1.2 else 0.25
+    pad = max(0.1 * (hi - lo), 0.02)
+    lo, hi = lo - pad, hi + pad
+    step = 0.02 if hi - lo <= 0.16 else 0.05 if hi - lo <= 0.4 else 0.1 if hi - lo <= 1.0 else 0.25
     return np.floor(lo / step) * step, np.ceil(hi / step) * step, step
 
 
@@ -142,43 +141,38 @@ class Panel:
         base = np.zeros((full_h, width, 3), np.uint8)
         base[:] = _bgr(BG)
 
-        # Header: three cells, a small label over each value.
-        self.y_label = int(height * 0.09)
-        self.y_value = int(height * 0.20)
-        self.cells = [int(m + (width - 2 * m) * (i + 0.5) / 3) for i in range(3)]
-        note_px = int(18 * s)
-        _text(base, [(lab, (x, self.y_label), note_px, _rgb(MUTED), "mm")
-                     for lab, x in zip(("JUMPS", "LAST JUMP", "BEST JUMP"), self.cells)], self.font)
-        rule_y = int(height * 0.29)
-        cv2.line(base, (m, rule_y), (width - m, rule_y), _bgr(GRID), max(1, int(s)))
-
-        # Title, and the ruler it is all measured with, on one line.
-        title_y = rule_y + int(40 * s)
-        _text(base, [("Jump distance", (m, title_y), int(22 * s), _rgb(FG), "lm"),
-                     (f"scale: the {cfg.PLATE_DIAMETER_M * 100:.0f} cm plate",
-                      (width - m, title_y), int(18 * s), _rgb(MUTED), "rm")], self.font)
-
-        # The number line: fixed, so nothing rescales as dots land.
+        # The plot on top: its title, then the number line, fixed so nothing rescales.
+        _text(base, [("Jump distance", (m, int(height * 0.10)), int(40 * s), _rgb(FG), "lm")],
+              self.font)
         lo, hi, step = _axis_range(dists)
         self.lo, self.hi = lo, hi
         self.x0, self.x1 = m + int(20 * s), width - m - int(20 * s)
-        self.y_axis = int(title_y + (height - title_y) * 0.66)
+        self.y_axis = int(height * 0.56)
         thick = max(1, int(2 * s))
         cv2.line(base, (self.x0, self.y_axis), (self.x1, self.y_axis), _bgr(GRID), thick, cv2.LINE_AA)
         items = []
-        minor = step / 5
+        minor = step / (2 if step < 0.05 else 5)
         k0 = int(np.ceil(lo / minor - 1e-6))
         for k in range(k0, int(np.floor(hi / minor + 1e-6)) + 1):
             v = k * minor
             x = int(self.x_of(v))
             major = abs(v / step - round(v / step)) < 1e-6
-            tick = int((9 if major else 5) * s)
+            tick = int((12 if major else 6) * s)
             cv2.line(base, (x, self.y_axis - tick), (x, self.y_axis + tick),
                      _bgr(MUTED if major else GRID), thick, cv2.LINE_AA)
             if major:
                 items.append((f"{v:.2f} m",
-                              (x, self.y_axis + int(28 * s)), int(16 * s), _rgb(MUTED), "mm"))
+                              (x, self.y_axis + int(36 * s)), int(24 * s), _rgb(MUTED), "mm"))
         _text(base, items, self.font)
+
+        # The stats row below: a small label over each value.
+        rule_y = int(height * 0.70)
+        cv2.line(base, (m, rule_y), (width - m, rule_y), _bgr(GRID), max(1, int(s)))
+        self.y_label, self.y_value = int(height * 0.78), int(height * 0.90)
+        self.cells = [int(m + (width - 2 * m) * (i + 0.5) / 3) for i in range(3)]
+        _text(base, [(lab, (x, self.y_label), int(24 * s), _rgb(MUTED), "mm")
+                     for lab, x in zip(("JUMPS", "LONGEST JUMP", "AVG JUMP"), self.cells)],
+              self.font)
 
         _draw_credit(base, self.font, cfg=cfg, scale=s, footer=footer)
         self.base = base
@@ -191,7 +185,7 @@ class Panel:
         panel = self.base.copy()
         done = self.analysis.done_at(frame)
         items = []
-        r_full = 17 * s
+        r_full = 24 * s
         # Dots within a dot's width of each other stack.
         best_so_far = max(done, key=lambda j: j.distance).number if done else None
         placed: list[tuple[int, int]] = []          # (x, level)
@@ -210,25 +204,25 @@ class Panel:
             color = FULL if j.number == best_so_far else ACCENT
             cv2.circle(panel, (x, y), int(r + 3 * s), _bgr(BG), -1, cv2.LINE_AA)
             cv2.circle(panel, (x, y), int(r), _bgr(color), -1, cv2.LINE_AA)
-            items.append((str(j.number), (x, y), int(18 * s), _rgb(BG), "mm"))
+            items.append((str(j.number), (x, y), int(26 * s), _rgb(BG), "mm"))
             newest = (j, x)
         # The newest jump's value over its column, clear of every dot stacked there.
         if newest is not None:
             j, x = newest
             top = max(lv for px, lv in placed if abs(px - x) < 2 * r_full + 2 * s)
             y = int(self.y_axis - r_full - 3 * s - top * step_y)
-            items.append((f"{j.distance:.2f} m", (x, int(y - r_full - 10 * s)), int(20 * s),
+            items.append((f"{j.distance:.2f} m", (x, int(y - r_full - 10 * s)), int(30 * s),
                           _rgb(FG), "mb"))
 
-        # Header values.
-        last = done[-1].distance if done else None
+        # Stats row values.
+        avg = float(np.mean([j.distance for j in done])) if done else None
         best = max((j.distance for j in done), default=None)
         n_total = len(self.analysis.jumps)
-        big, val = int(self.cfg.PANEL_HEADER_SIZE * s), int(30 * s)
+        big, val = int(self.cfg.PANEL_HEADER_SIZE * s), int(44 * s)
         cells = [
             (f"{len(done)} / {n_total}", _rgb(FG), big),
-            (f"{last:.2f} m" if last is not None else "—", _rgb(ACCENT if done else MUTED), val),
             (f"{best:.2f} m" if best is not None else "—", _rgb(FULL if done else MUTED), val),
+            (f"{avg:.2f} m" if avg is not None else "—", _rgb(ACCENT if done else MUTED), val),
         ]
         items += [(text, (x, self.y_value), px, rgb, "mm")
                   for (text, rgb, px), x in zip(cells, self.cells)]

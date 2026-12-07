@@ -14,7 +14,7 @@ How it works: [how-it-works.md](how-it-works.md).
 The output is a 1080×1080 highlight reel of the jumps back to back: the clip on
 top with a tape along the floor, and a number line below with a dot per jump.
 
-![The second seated broad jump just after landing, the athlete walking off frame, with a tape along the floor from the start to the rear heel labelled 2.61 m; below, the first two jumps as dots on a number line](readme_images/sitting_broad_jump_demo_thumbnail.jpg)
+![The third seated broad jump in mid-air, about halfway: a green tape running out along the floor from the start toward the athlete's feet, and the plate ruler tinted and outlined in blue; below, the first two jumps as dots on a number line, then the jump count, longest and average jump](readme_images/sitting_broad_jump_demo_thumbnail.jpg)
 
 ## Run it
 
@@ -86,7 +86,8 @@ not been checked against a measured jump. The scale rests on a few assumptions
 - **One athlete, side-on, in landscape**, with the whole jump in shot. Portrait
   clips don't leave room for the panel.
 - **Distance is ankle to ankle**, from the feet at the start to the rear ankle at
-  touchdown, so it will not match a score taken at the toe or the heel mark.
+  touchdown. ViTPose gives the ankle but not the heel or toes, so it will not
+  match a score taken at the toe or the heel mark.
 
 `jumps.json` lists every candidate that was rejected and why, so a missed or
 extra jump is easy to trace.

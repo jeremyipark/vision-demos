@@ -41,7 +41,9 @@ row.
 
 ## The distance
 
-Horizontal, on the floor, from the feet at the start (the mean ankle) to the
-**rear ankle** at touchdown, as a broad jump is scored at the heel. The ankle is
-on the same bone at both ends, so foot length cancels. `DISTANCE_POINT =
-"mean_ankle"` measures to the midpoint of the feet instead.
+**Ankle to ankle**, horizontal on the floor: from the feet at the start (the mean
+ankle) to the **rear ankle** at touchdown. ViTPose gives the ankle but not the
+heel or toes, so the ankle is the one point on the foot it can place. It's the
+same point at both ends, so the distance equals heel to heel; it's not the
+toe-line score of a standing broad jump. `DISTANCE_POINT = "mean_ankle"`
+measures to the midpoint of the feet instead.

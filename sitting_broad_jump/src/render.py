@@ -1,7 +1,4 @@
-"""The export video: the clip on top with the skeleton and a measuring tape, the panel below.
-
-The plate is only the ruler; it is not drawn.
-"""
+"""The export video: the clip with the skeleton, a faint plate mask and a measuring tape; the panel below."""
 
 from __future__ import annotations
 
@@ -31,6 +28,14 @@ def _person_at(by_index: dict, i: int, hold: int):
         if persons:
             return persons[0]
     return None
+
+
+def _cut_off(person: dict, min_score: float) -> bool:
+    """The body runs off the frame's left or right side and ViTPose is guessing the rest."""
+    x, _, w, _ = person.get("bbox_xywh") or (0.5, 0, 0, 0)
+    scores = [float(v) for v in person.get("kpts_score") or [] if v is not None]
+    on_edge = x <= 0.005 or x + w >= 0.995
+    return on_edge and bool(scores) and sum(scores) / len(scores) < min_score
 
 
 def _pill(frame, text: str, center, *, px: int, fill, text_rgb, font, anchor_bottom=False) -> None:
@@ -69,43 +74,71 @@ def _tape_u(jump, x_m: float) -> float:
 
 def _draw_tape(frame, jump, *, reach_m: float, landed: bool, thick: int, font,
                scale: float, color) -> None:
-    """A flat tape from the start to *reach_m*, ticked every 25 cm, labelled once landed."""
+    """A flat tape from the start to *reach_m*, a vertical line at each end, labelled once landed."""
     h, w = frame.shape[:2]
     y = int(round(_tape_row(jump) * h))
     a = (int(round(_tape_u(jump, jump.start_m) * w)), y)
     b = (int(round(_tape_u(jump, reach_m) * w)), y)
-    # A dark edge under it so it reads on a light floor.
-    cv2.line(frame, a, b, (25, 25, 25), thick + 4, cv2.LINE_AA)
-    cv2.line(frame, a, b, color, thick, cv2.LINE_AA)
-    # The start line, square to the jump.
-    tall = int(22 * scale)
-    for p, show in ((a, True), (b, landed)):
-        if show:
-            cv2.line(frame, (p[0], y - tall), (p[0], y + tall), (25, 25, 25), thick + 4, cv2.LINE_AA)
-            cv2.line(frame, (p[0], y - tall), (p[0], y + tall), (255, 255, 255), thick, cv2.LINE_AA)
-    # Ticks every 25 cm, longer every meter.
-    covered = abs(reach_m - jump.start_m)
-    for k in range(1, int(covered / 0.25 + 1e-6) + 1):
-        x = int(round(_tape_u(jump, jump.start_m + jump.direction * 0.25 * k) * w))
-        t = int((12 if k % 4 == 0 else 6) * scale)
-        cv2.line(frame, (x, y - t), (x, y + t), color, max(1, thick // 2), cv2.LINE_AA)
+    tall = int(18 * scale)
+    strokes = [(a, b)] + [((x, y - tall), (x, y + tall))
+                          for (x, _), show in ((a, True), (b, landed)) if show]
+    # A thin dark edge under it so it reads on a light floor.
+    for width, c in ((thick + 2, (25, 25, 25)), (thick, color)):
+        for p, q in strokes:
+            cv2.line(frame, p, q, c, width, cv2.LINE_AA)
     if landed:
-        _pill(frame, f"{jump.distance:.2f} m", ((a[0] + b[0]) // 2, y + int(40 * scale)),
-              px=int(24 * scale), fill=color, text_rgb=(255, 255, 255), font=font)
+        _pill(frame, f"{jump.distance:.2f} m", ((a[0] + b[0]) // 2, y + int(48 * scale)),
+              px=int(32 * scale), fill=color, text_rgb=(20, 22, 26), font=font)
 
 
-def highlight_spans(analysis, n_frames: int, *, before: float, after: float) -> list[tuple[int, int]]:
-    """``[(first, end_exclusive), ...]``: each jump, *before* s ahead to *after* s past, never overlapping."""
-    fps = analysis.fps
-    spans = [(max(0, j.takeoff_frame - int(before * fps)),
-              min(n_frames, j.landing_frame + int(after * fps))) for j in analysis.jumps]
+class _PlateMask:
+    """The plate tinted and outlined, as in the SAM demos; antialiased, drawn in its box only."""
+
+    def __init__(self, plate, w: int, h: int, cfg):
+        pad = cfg.PLATE_EDGE_PX * 2
+        pts = plate.ref.outline * [w, h]
+        self.x0, self.y0 = [max(0, int(v) - pad) for v in pts.min(axis=0)]
+        x1, y1 = [int(v) + pad for v in pts.max(axis=0)]
+        self.x1, self.y1 = min(w, x1), min(h, y1)
+        poly = [np.round((pts - [self.x0, self.y0]) * 16).astype(np.int32)]   # 4 bits of subpixel
+        size = (self.y1 - self.y0, self.x1 - self.x0)
+        fill, edge = np.zeros(size, np.uint8), np.zeros(size, np.uint8)
+        cv2.fillPoly(fill, poly, 255, cv2.LINE_AA, shift=4)
+        cv2.polylines(edge, poly, True, 255, max(1, round(cfg.PLATE_EDGE_PX * w / 1080)),
+                      cv2.LINE_AA, shift=4)
+        color = np.array(cfg.PLATE_MASK_COLOR, np.float32)
+        self.fill = (fill / 255 * cfg.PLATE_MASK_ALPHA)[..., None]
+        self.edge = (edge / 255 * cfg.PLATE_EDGE_ALPHA)[..., None]
+        self.edge_color = color * cfg.PLATE_EDGE_SHADE
+        self.color = color
+
+    def draw(self, frame) -> None:
+        roi = frame[self.y0:self.y1, self.x0:self.x1].astype(np.float32)
+        roi = roi * (1 - self.fill) + self.color * self.fill
+        roi = roi * (1 - self.edge) + self.edge_color * self.edge
+        frame[self.y0:self.y1, self.x0:self.x1] = roi.clip(0, 255).astype(np.uint8)
+
+
+def highlight_spans(analysis, n_frames: int, *, before: float, after: float,
+                    exit_hold: float) -> list[tuple[int, int]]:
+    """``[(first, end_exclusive), ...]``: each jump from *before* s ahead of its takeoff to
+    *exit_hold* s after the athlete leaves the frame, at most *after* s past the landing."""
+    fps, s = analysis.fps, analysis.series
+    seen = np.isfinite(s.hip_u) | np.isfinite(s.lank_u) | np.isfinite(s.rank_u)
+    spans = []
+    for j in analysis.jumps:
+        end = min(n_frames, j.landing_frame + int(after * fps))
+        gone = next((k for k in range(j.landing_frame, end) if not seen[k:k + 3].any()), None)
+        if gone is not None:
+            end = min(end, gone + int(exit_hold * fps))
+        spans.append((max(0, j.takeoff_frame - int(before * fps)), end))
     for k in range(len(spans) - 1):
         if spans[k][1] > spans[k + 1][0]:
             spans[k] = (spans[k][0], spans[k + 1][0])
     return spans
 
 
-def render(info: VideoInfo, *, by_index, analysis, ground, n_frames: int, dst: Path,
+def render(info: VideoInfo, *, by_index, analysis, ground, plate, n_frames: int, dst: Path,
            cfg, console, spans=None) -> dict:
     """Write the overlaid clip with its panel below. *spans* keeps only those frames; None, all."""
     if cfg.EXPORT_SQUARE and cfg.EXPORT_HEIGHT:
@@ -128,6 +161,7 @@ def render(info: VideoInfo, *, by_index, analysis, ground, n_frames: int, dst: P
     radius = max(1, round(cfg.POINT_RADIUS * scale))
     hold = int(round(cfg.TAPE_SECONDS * analysis.fps))
     ank_u = analysis.series.ank_u
+    plate_mask = _PlateMask(plate, info.width, info.height, cfg)
 
     cap = cv2.VideoCapture(str(info.path))
     writer = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*"mp4v"), info.fps, (info.width, out_h))
@@ -153,6 +187,7 @@ def render(info: VideoInfo, *, by_index, analysis, ground, n_frames: int, dst: P
                 if not ok:
                     break
                 h, w = frame.shape[:2]
+                plate_mask.draw(frame)
 
                 jump = analysis.active(i, hold)
                 if jump is not None:
@@ -168,11 +203,11 @@ def render(info: VideoInfo, *, by_index, analysis, ground, n_frames: int, dst: P
                         if (reach - jump.start_m) * jump.direction < 0:
                             reach = jump.start_m
                     _draw_tape(frame, jump, reach_m=reach, landed=landed,
-                               thick=max(2, thickness), font=panel.font, scale=scale / 1.5,
+                               thick=max(2, thickness - 1), font=panel.font, scale=scale / 1.5,
                                color=cfg.TAPE_COLOR)
 
                 person = _person_at(by_index, i, hold=2)
-                if person is not None:
+                if person is not None and not _cut_off(person, cfg.EDGE_HIDE_MIN_SCORE):
                     draw_person(frame, person, w, h, edges=edges, points=points,
                                 thickness=thickness, radius=radius, draw_bbox=False,
                                 colors=cfg.SKELETON_COLORS)

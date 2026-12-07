@@ -39,6 +39,9 @@ MAX_PERSONS = 1
 PERSON_IOU_THRESHOLD = 0.6
 
 DRAW_FACE = False
+# Hide the skeleton once the body is cut off by the frame's side: ViTPose still places
+# every joint, guessing the hidden ones, and the skeleton warps. Measurement is unaffected.
+EDGE_HIDE_MIN_SCORE = 0.7         # box on the edge and mean joint score under this
 LINE_THICKNESS = 3        # px at 720 px wide; scales with the export
 POINT_RADIUS = 4
 
@@ -76,16 +79,24 @@ PLANT_FRAMES = 3
 FLIGHT_MAX_SECONDS = 1.5
 DISTANCE_POINT = "rear_ankle"     # or "mean_ankle"
 MIN_JUMP_M = 0.4                  # shorter is a shuffle
-TAPE_COLOR = (255, 160, 40)       # BGR
+TAPE_COLOR = (102, 207, 81)       # BGR, green as the longest jump on the panel
 TAPE_SECONDS = 2.5                # tape stays up this long after landing
+# The plate is the ruler: tinted and outlined in the SAM demos' blue (#4678D7).
+PLATE_MASK_COLOR = (215, 120, 70) # BGR
+PLATE_MASK_ALPHA = 0.58
+PLATE_EDGE_SHADE = 1.0            # outline = the blue at full strength (the plate is black,
+                                  # so the SAM demos' darker 0.6 edge would vanish into the tint)
+PLATE_EDGE_PX = 2                 # at 1080 px wide; scales with the export
+PLATE_EDGE_ALPHA = 0.6
 
 # ── Highlight reel ───────────────────────────────────────────────────────────
 HIGHLIGHTS = True                 # False (or --uncut) keeps the whole clip
 HIGHLIGHT_BEFORE_SECONDS = 1.5
-HIGHLIGHT_AFTER_SECONDS = 2.0
+HIGHLIGHT_AFTER_SECONDS = 2.0     # at most, past the landing
+HIGHLIGHT_EXIT_SECONDS = 0.3      # or this long after the athlete leaves the frame
 
 # ── Bottom panel ─────────────────────────────────────────────────────────────
-PANEL_HEADER_SIZE = 40            # px at 1280 px wide; scales with the output
+PANEL_HEADER_SIZE = 52            # px at 1280 px wide; scales with the output
 PANEL_FONT = "auto"
 PANEL_FONT_INDEX = None
 # Credit, bottom-right: ("LABEL", "value") or a plain string.
