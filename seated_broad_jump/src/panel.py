@@ -211,7 +211,7 @@ class Panel:
             j, x = newest
             top = max(lv for px, lv in placed if abs(px - x) < 2 * r_full + 2 * s)
             y = int(self.y_axis - r_full - 3 * s - top * step_y)
-            items.append((f"{j.distance:.2f} m", (x, int(y - r_full - 10 * s)), int(30 * s),
+            items.append((f"{j.distance:.3f} m", (x, int(y - r_full - 10 * s)), int(30 * s),
                           _rgb(FG), "mb"))
 
         # Stats row values.
