@@ -15,6 +15,7 @@ Real-world computer vision demos.
 | **[basketball](basketball/)** | Calls every shot a make or a miss by following the ball through the rim, and plots each shot on a court from above with the FG%. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 | **[golf](golf/)** | Breaks down one golf swing filmed from behind: segments the club and traces the clubhead's path, follows the ball off the tee, follows the swing's phases on a live timeline, and times its tempo. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 | **[seated_broad_jump](seated_broad_jump/)** | Finds every seated broad jump in a clip and measures it in meters, with a weight plate in shot as the ruler. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
+| **[kettlebell_swing](kettlebell_swing/)** | Counts kettlebell swings, measures each rep's peak bell velocity and time per swing, and averages every rep into one swing. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 
 
 ### Rock Climbing 3D
@@ -79,6 +80,12 @@ Real-world computer vision demos.
   <a href="seated_broad_jump/"><img src="seated_broad_jump/readme_images/seated_broad_jump_demo_thumbnail.jpg" width="600" alt="The third seated broad jump in mid-air, about halfway: a green tape running out along the floor from the start toward the athlete's feet, and the plate ruler tinted and outlined in blue; below, the first two jumps as dots on a number line, then the jump count, longest and average jump"></a>
 </p>
 
+### Kettlebell Swing
+
+<p align="center">
+  <a href="kettlebell_swing/"><img src="kettlebell_swing/readme_images/kettlebell_swing_demo_thumbnail.jpg" width="480" alt="The average kettlebell swing across 10 sets at the top of the swing, with a 2 by 5 grid of the ten sets below"></a>
+</p>
+
 ### Running
 
 <p align="center">
@@ -102,7 +109,7 @@ conda env create -f environment.yml && conda activate vision-demos   # or: pip i
 python app.py                                                        # -> http://127.0.0.1:7860
 ```
 
-Upload a clip, trim it, analyze. No API key needed (anonymous, rate-limited tier); paste a [VLM Run](https://app.vlm.run) key or set `VLMRUN_API_KEY` for higher limits. `rock_climbing_3d` (it needs a LiDAR capture), `push_ups`, `golf` and `seated_broad_jump` aren't in the app. ffmpeg is required.
+Upload a clip, trim it, analyze. No API key needed (anonymous, rate-limited tier); paste a [VLM Run](https://app.vlm.run) key or set `VLMRUN_API_KEY` for higher limits. `rock_climbing_3d` (it needs a LiDAR capture), `push_ups`, `golf`, `seated_broad_jump` and `kettlebell_swing` aren't in the app. ffmpeg is required.
 
 ## License
 
