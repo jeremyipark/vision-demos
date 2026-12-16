@@ -159,59 +159,59 @@ def timing_sets_plot(cycles: list[dict], path: Path, *, fps: float) -> Path | No
     return path
 
 
-def timing_social_plot(cycles: list[dict], path: Path, *, name: str | None = None) -> Path | None:
-    """16:9 card: every rep's swing time, mean ± 1σ, slowest and fastest set marked."""
-    by_set: dict[int, list[dict]] = {}
+def _social_card(cycles: list[dict], path: Path, *, value, title: str, note: str, unit: str,
+                 axis: str, tick: float, hi_word: str, lo_word: str, min_half: float) -> Path | None:
+    """16:9 card: one value per rep, every rep in order, mean ± 1σ, top and bottom set marked."""
+    from matplotlib.ticker import MultipleLocator
+    by_set: dict[int, list[float]] = {}
     for c in cycles:
-        by_set.setdefault(c["set"], []).append(c)
+        v = value(c)
+        if np.isfinite(v):
+            by_set.setdefault(c["set"], []).append(v)
     sets = sorted(by_set.items())
-    allv = np.array([c["up_s"] + c["down_s"] for _, cs in sets for c in cs])
+    allv = np.array([v for _, vs in sets for v in vs])
     if len(allv) < 2:
         return None
     mean, sd = float(allv.mean()), float(allv.std(ddof=1))
-    half = max(0.3, 1.6 * float(np.max(np.abs(allv - mean))))
+    half = max(min_half, 1.6 * float(np.max(np.abs(allv - mean))))
+    set_mean = {n: float(np.mean(vs)) for n, vs in sets}
+    hi_set, lo_set = max(set_mean, key=set_mean.get), min(set_mean, key=set_mean.get)
 
     fig = Figure(figsize=(12.8, 7.2), dpi=150)
     ax = fig.add_axes([0.075, 0.1, 0.895, 0.6])
-    set_mean = {n: float(np.mean([r["up_s"] + r["down_s"] for r in cs])) for n, cs in sets}
-    slow, fast = max(set_mean, key=set_mean.get), min(set_mean, key=set_mean.get)
     x = 0
-    for i, (n, cs) in enumerate(sets):
-        xs = list(range(x, x + len(cs)))
-        vals = [r["up_s"] + r["down_s"] for r in cs]
-        if n in (slow, fast) and slow != fast:
-            m, hi = set_mean[n], n == slow
+    for i, (n, vs) in enumerate(sets):
+        xs = list(range(x, x + len(vs)))
+        if n in (hi_set, lo_set) and hi_set != lo_set:
+            m, hi = set_mean[n], n == hi_set
             ax.plot([xs[0] - 0.3, xs[-1] + 0.3], [m, m], color="#212529", lw=2.2, zorder=4,
                     solid_capstyle="round")
-            yl = (max(vals) + 0.045) if hi else (min(vals) - 0.045)
-            ax.text((xs[0] + xs[-1]) / 2, yl,
-                    f"{'slowest' if hi else 'fastest'} set\navg {m:.2f} s",
+            ax.text((xs[0] + xs[-1]) / 2, max(vs) + 0.15 * half if hi else min(vs) - 0.15 * half,
+                    f"{hi_word if hi else lo_word} set\navg {m:.2f} {unit}",
                     ha="center", va="bottom" if hi else "top", fontsize=13,
                     fontweight="bold", color="#212529", zorder=5, linespacing=1.15)
-        c = SET_COLORS[(n - 1) % len(SET_COLORS)]
         if i % 2:
             ax.axvspan(xs[0] - 0.5, xs[-1] + 0.5, color="#f1f3f5", zorder=0, lw=0)
-        ax.plot(xs, [r["up_s"] + r["down_s"] for r in cs], color=c, lw=2.4, marker="o",
+        ax.plot(xs, vs, color=SET_COLORS[(n - 1) % len(SET_COLORS)], lw=2.4, marker="o",
                 ms=8, markeredgecolor="white", markeredgewidth=1.2, zorder=3)
         ax.text((xs[0] + xs[-1]) / 2, -0.04, f"Set {n}", ha="center", va="top",
                 fontsize=12, fontweight="bold", color=INK, transform=ax.get_xaxis_transform())
-        x += len(cs) + 1
+        x += len(vs) + 1
     ax.axhspan(mean - sd, mean + sd, color="#adb5bd", alpha=0.25, zorder=1, lw=0)
     ax.axhline(mean, color=INK, lw=1.4, ls="--", zorder=2)
     ax.set_xlim(-1, x - 1)
     ax.set_ylim(mean - half, mean + half)
     ax.set_xticks([])
-    ax.yaxis.set_major_locator(__import__("matplotlib.ticker", fromlist=["x"]).MultipleLocator(0.1))
+    ax.yaxis.set_major_locator(MultipleLocator(tick))
     ax.tick_params(axis="y", labelsize=12, colors=MUTED, length=0)
-    ax.set_ylabel("seconds", fontsize=12, color=MUTED)
+    ax.set_ylabel(axis, fontsize=12, color=MUTED)
     ax.grid(axis="y", alpha=0.25)
     for side in ("top", "right", "bottom", "left"):
         ax.spines[side].set_visible(False)
 
-    who = f"{name}'s avg time per kettlebell swing" if name else "Avg time per kettlebell swing"
-    fig.text(0.075, 0.9, f"{who}  ", fontsize=22, fontweight="bold", color="#212529", va="baseline")
-    fig.text(0.075, 0.845, "(backswing → top → backswing)", fontsize=15, color=MUTED, va="baseline")
-    fig.text(0.075, 0.74, f"{mean:.2f} s ± {sd:.2f} s", fontsize=44, fontweight="bold",
+    fig.text(0.075, 0.9, title, fontsize=22, fontweight="bold", color="#212529", va="baseline")
+    fig.text(0.075, 0.845, note, fontsize=15, color=MUTED, va="baseline")
+    fig.text(0.075, 0.74, f"{mean:.2f} {unit} ± {sd:.2f} {unit}", fontsize=44, fontweight="bold",
              color="#212529", va="baseline")
     fig.text(0.97, 0.74, f"mean ± 1σ  ·  {len(allv)} reps  ·  {len(sets)} sets", fontsize=14,
              color=MUTED, va="baseline", ha="right")
@@ -219,3 +219,19 @@ def timing_social_plot(cycles: list[dict], path: Path, *, name: str | None = Non
     fig.savefig(path, facecolor="white")
     fig.clear()
     return path
+
+
+def timing_social_plot(cycles: list[dict], path: Path, *, name: str | None = None) -> Path | None:
+    who = f"{name}'s avg" if name else "Avg"
+    return _social_card(cycles, path, value=lambda c: c["up_s"] + c["down_s"],
+                        title=f"{who} time per kettlebell swing",
+                        note="(backswing → top → backswing)", unit="s", axis="seconds",
+                        tick=0.1, hi_word="slowest", lo_word="fastest", min_half=0.3)
+
+
+def velocity_social_plot(cycles: list[dict], path: Path, *, name: str | None = None) -> Path | None:
+    who = f"{name}'s avg" if name else "Avg"
+    return _social_card(cycles, path, value=lambda c: float(c["peak_mps"]),
+                        title=f"{who} peak kettlebell swing velocity",
+                        note="(fastest point of each upswing)", unit="m/s", axis="m/s",
+                        tick=0.2, hi_word="fastest", lo_word="slowest", min_half=0.5)

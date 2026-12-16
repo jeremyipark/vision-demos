@@ -31,7 +31,7 @@ POINT_KEEP_FRACTION = 0.8   # per joint & phase: average the closest 80% of reps
 LOOPS = 4                   # cycles in the exported animation
 SIZE = 1080
 BELL = 17                   # index of the kettlebell in the stacked arrays
-BELL_RADIUS_M = 0.105       # 24 kg competition-ish bell, ~21 cm across
+BELL_RADIUS_M = 0.09        # the demo's 24 kg cast bell, ~18 cm across
 HEAD_RADIUS_M = 0.11
 
 
@@ -74,7 +74,8 @@ def load_clip(clip: Path) -> dict | None:
                           aspect=aspect, fuse_cfg=cfg)
     scale = scale_mod.estimate(by_index, person_height_m=cfg.PERSON_HEIGHT_M,
                                frame_height_px=info.height, min_score=cfg.SCALE_MIN_SCORE,
-                               upright_percentile=cfg.SCALE_UPRIGHT_PERCENTILE)
+                               upright_percentile=cfg.SCALE_UPRIGHT_PERCENTILE,
+                               eye_to_ankle=cfg.EYE_TO_ANKLE_FRACTION)
     analysis = reps_mod.analyze(track, by_index, info.n_frames, info.fps, width=info.width,
                                 height=info.height, scale=scale, cfg=cfg)
 
@@ -108,7 +109,10 @@ def load_clip(clip: Path) -> dict | None:
     return {"clip": clip, "set": set_number(clip), "fps": info.fps, "pts": pts,
             "reps": analysis.reps, "video": export if export.is_file() else mp4,
             "crop": ((x_lo + x_hi) / 2, (y_lo + y_hi) / 2, side), "norm": norm,
-            "bell_r": BELL_RADIUS_M / m_per_norm}
+            "bell_r": BELL_RADIUS_M / m_per_norm,
+            # for compare_sets.py: the per-frame objects behind the above
+            "by_index": by_index, "track": track, "analysis": analysis, "scale": scale,
+            "aspect": aspect, "n_frames": info.n_frames, "export_hw": (info.height, info.width)}
 
 
 def _good_xy(persons, axis: int) -> list[float]:
@@ -553,9 +557,11 @@ def main(argv: list[str] | None = None) -> int:
     video.encode_h264(raw, social, crf=cfg.OUTPUT_CRF)
     raw.unlink(missing_ok=True)
 
-    from src.sets_plot import timing_sets_plot, timing_social_plot
+    from src.sets_plot import timing_sets_plot, timing_social_plot, velocity_social_plot
     timing = timing_sets_plot(all_cycles, out_dir / "timing.png", fps=fps)
     timing_social_plot(all_cycles, out_dir / "timing_social.png",
+                       name=args.name)
+    velocity_social_plot(all_cycles, out_dir / "velocity_social.png",
                        name=args.name)
     if timing:
         console.print(f"  timing -> [bold]{timing.relative_to(cfg.PROJECT_DIR)}[/]")

@@ -20,7 +20,8 @@ from rich.panel import Panel
 from rich.table import Table
 
 import config as cfg
-from src import kettlebell as kb_mod, pose, render, reps, scale as scale_mod, video
+from src import (biomech as bio, biomech_plot, kettlebell as kb_mod, pose, render, reps,
+                 scale as scale_mod, thumbs, video)
 from src.env import load_api_key
 from src.sets_plot import velocity_sets_plot
 
@@ -158,9 +159,10 @@ def run_clip(api_key: str) -> dict:
     rule(5, "Scale (person height)")
     scale = scale_mod.estimate(
         by_index, person_height_m=cfg.PERSON_HEIGHT_M, frame_height_px=info.height,
-        min_score=cfg.SCALE_MIN_SCORE, upright_percentile=cfg.SCALE_UPRIGHT_PERCENTILE)
-    kv({"assumed height": f"{cfg.PERSON_HEIGHT_CM:g} cm (5'10\")",
-        "measured span": f"{scale.height_norm:.3f} of frame height ({scale.source})",
+        min_score=cfg.SCALE_MIN_SCORE, upright_percentile=cfg.SCALE_UPRIGHT_PERCENTILE,
+        eye_to_ankle=cfg.EYE_TO_ANKLE_FRACTION)
+    kv({"assumed height": f"{cfg.PERSON_HEIGHT_CM:g} cm",
+        "measured span": f"{scale.span_norm:.3f} of frame height ({scale.source})",
         "px per m": f"{scale.px_per_m:.1f}"}, title="ruler")
 
     rule(6, "Kettlebell (SAM 3.1)")
@@ -238,7 +240,18 @@ def run_clip(api_key: str) -> dict:
         console.print(Panel(table, title=f"[bold green]{analysis.count} reps[/]",
                             title_align="left", expand=False))
 
-    rule(8, "Render")
+    rule(8, "Joint angles + bell power")
+    mech = bio.analyze(analysis, by_index, info.n_frames, aspect=info.width / info.height,
+                       scale=scale, mass_kg=cfg.KETTLEBELL_WEIGHT_KG, cfg=cfg)
+    mean = mech.summary()["mean"]
+    kv({"bell": f"{cfg.KETTLEBELL_WEIGHT_LB:g} lb ({cfg.KETTLEBELL_WEIGHT_KG:g} kg)",
+        "near side": mech.angles.side,
+        "peak power": f"{mean['peak_power_w']} W (mean of reps)",
+        "hip angle": f"{mean['hip_bottom_deg']}° bottom → {mean['hip_top_deg']}° top",
+        "knee angle": f"{mean['knee_bottom_deg']}° bottom → {mean['knee_top_deg']}° top",
+        "hip leads bell power by": f"{mean['hip_lead_ms']} ms"}, title="biomechanics")
+
+    rule(9, "Render")
     stamp = datetime.now().strftime(cfg.RUN_STAMP_FORMAT)
     run_dir = cfg.OUTPUT_DIR / stamp
     n = 2
@@ -266,6 +279,10 @@ def run_clip(api_key: str) -> dict:
             "y_m": series(analysis.y_m, 3),
         },
     }, indent=2))
+    (run_dir / "biomech.json").write_text(json.dumps({
+        "fps": info.fps, "set": set_number(cfg.INPUT_VIDEO), **mech.summary(),
+        "series": mech.series(),
+    }, indent=2))
 
     raw = run_dir / "_raw.mp4"
     t0 = time.perf_counter()
@@ -281,6 +298,18 @@ def run_clip(api_key: str) -> dict:
     plots = run_dir / "plots.png"
     render.plot_timeline(analysis, plots, cfg=cfg)
     console.print(f"  graph  -> [dim]{rel(plots)}[/]")
+    power_png = run_dir / "power.png"
+    biomech_plot.set_plot(analysis, mech, power_png, set_n=set_number(cfg.INPUT_VIDEO))
+    console.print(f"  graph  -> [dim]{rel(power_png)}[/]")
+
+    thumb_info = thumbs.save(export_info.path, by_index, track, mech, run_dir,
+                             width=export_info.width, height=export_info.height, cfg=cfg)
+    if thumb_info:
+        bj = json.loads((run_dir / "biomech.json").read_text())
+        bj["thumbs"] = thumb_info
+        (run_dir / "biomech.json").write_text(json.dumps(bj, indent=2))
+        console.print(f"  thumbs -> [dim]{rel(run_dir)}/thumb_*.jpg[/] "
+                      f"(rep {thumb_info['rep']}, hip {thumb_info['hip_bottom_deg']:.0f}°)")
 
     summary = reps.summary_text(analysis, video_seconds=info.duration,
                                 source=cfg.INPUT_VIDEO.name, agreement=agreement,
@@ -322,6 +351,7 @@ def run_clip(api_key: str) -> dict:
         "peaks": [r.peak_velocity_mps for r in analysis.reps],
         "cost": cost, "seconds": total, "output": run_dir,
         "reps_detail": [r.as_dict() for r in analysis.reps],
+        "biomech": mech.summary()["reps"],
     }
 
 
@@ -479,6 +509,13 @@ def main(argv: list[str] | None = None) -> int:
             for name, r in results.items()
         }, indent=2))
         console.print(f"  batch json -> [dim]{rel(batch_path)}[/]")
+        import hinge_power
+        sets_b, series_b = hinge_power.collect(cfg.OUTPUT_DIR)
+        if sets_b:
+            out = hinge_power.render_all(
+                sets_b, series_b,
+                cfg.OUTPUT_DIR / f"hinge_power_{datetime.now().strftime(cfg.RUN_STAMP_FORMAT)}")
+            console.print(f"  hinge + power -> [bold]{rel(out['findings'].parent)}/[/]")
 
     return 0 if all(not isinstance(r, str) for r in results.values()) else 1
 

@@ -45,13 +45,14 @@ LINE_THICKNESS = 3
 POINT_RADIUS = 4
 
 # ── Person-height ruler ──────────────────────────────────────────────────────
-# Standing height: the pixels → meters ruler.
-PERSON_HEIGHT_CM = 178.0    # 5'10"
+# Standing height: the pixels → meters ruler. Set yours; this is the demo athlete's.
+PERSON_HEIGHT_CM = 179.0    # 5'10.5"
 PERSON_HEIGHT_M = PERSON_HEIGHT_CM / 100.0
 SCALE_MIN_SCORE = 0.3
+EYE_TO_ANKLE_FRACTION = 0.90   # of standing height: what the keypoints actually span
 SCALE_UPRIGHT_PERCENTILE = 90   # tallest moments ≈ standing
 
-# Label only.
+# The bell's mass: label, and the m in the power calculation.
 KETTLEBELL_WEIGHT_LB = 53.0
 KETTLEBELL_WEIGHT_KG = round(KETTLEBELL_WEIGHT_LB / 2.2046226218, 2)
 
@@ -105,6 +106,10 @@ HANDS_MIN_CM = 15.0
 HANDS_MATCH_OVERLAP = 0.45
 
 VELOCITY_SMOOTH_FRAMES = 3  # path is already smooth from the fusion
+
+# ── Joint angles + bell power ────────────────────────────────────────────────
+BIOMECH_ANGLE_SMOOTH = 5        # frames (box filter) on hip / knee / trunk angles
+BIOMECH_BOTTOM_PAD_S = 0.25     # look this far before a rep's onset for its hinge bottom
 
 # ── Layout (stacked: video on top, panel below) ──────────────────────────────
 EXPORT_SQUARE = True        # panel_h = width - height → square social export
