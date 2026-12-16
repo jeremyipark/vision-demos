@@ -85,7 +85,9 @@ cached, so re-runs and the other scripts cost nothing. Useful flags: `--trim 10`
 `--ig` for a credit line. The rest is in [`config.py`](config.py).
 
 Everything lands in `data/output/` (gitignored): per-set videos and plots, the
-comparison and summary videos, and the power stats.
+summary video, and one `social_<timestamp>/` folder per `compare_sets.py`,
+`power_share.py` or `power_stats.py` run, so earlier versions stay put. The newest
+`social_` folder has the comparison video, its thumbnail and the power plot, ready to post.
 
 ## Limits
 

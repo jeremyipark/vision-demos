@@ -4,7 +4,7 @@
 
 Left: every rep, with the trend line through the middle of the plot. Right: six factors
 with p-values (bar = strength of the link, white = p < 0.05), above the strongest rep at
-the bottom and top. Writes data/output/social/power_share.png. The numbers come from
+the bottom and top. Writes power_share.png into a new data/output/social_<timestamp>/. The numbers come from
 power_stats.py, whose plot is the full check.
 """
 
@@ -21,7 +21,7 @@ import power_stats
 from average_form import load_clip
 from compare_sets import TILE, TILE_H, _rgb2bgr, build_tiles, crop_boxes
 from main import find_clips, set_number
-from src import biomech as bio
+from src import biomech as bio, social
 from src.panel import _draw_credit, _face, _rgb, _text, credit_lines
 from src.text import resolve_font
 
@@ -135,8 +135,7 @@ def main(argv=None) -> int:
         print("No cached results for the strongest set. Run `python main.py` first.")
         return 1
     font = resolve_font(cfg.PANEL_FONT, cfg.PANEL_FONT_INDEX)
-    out = cfg.OUTPUT_DIR / "social"
-    out.mkdir(parents=True, exist_ok=True)
+    out = social.new_folder(cfg.OUTPUT_DIR, cfg.RUN_STAMP_FORMAT)
     img = base(stills, rows, sets, font)
     draw_factors(img, stats, font)
     draw_scatter(img, rows, y, sets, font)

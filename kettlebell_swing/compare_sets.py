@@ -4,7 +4,8 @@
 
 --outro adds the takeaway: each set's most powerful rep replayed. It pauses at the
 bottom, where the footage fades out to leave just the hip angle, and at the top.
-Also saves a thumbnail of the last rep at the top.
+Also saves a thumbnail of the last rep at the top. Both go into a new
+data/output/social_<timestamp>/ (see src/social.py), the newest of which holds everything to post.
 
 Each rep is retimed (a few %) so backswing, top and backswing land on the same
 frames in both columns, as in the summary video. Under each set: peak bell
@@ -28,7 +29,7 @@ import hinge_power
 import power_stats
 from average_form import cycles, load_clip
 from main import find_clips, set_number
-from src import biomech as bio, video
+from src import biomech as bio, social, video
 from src.comet import Comet
 from src.panel import _draw_credit, _rgb, _text, credit_lines
 from src.render import _draw_kettlebell
@@ -302,8 +303,9 @@ def main(argv=None) -> int:
     base[:] = _rgb2bgr(BG)
     _draw_credit(base, font, cfg=cfg, scale=1.4, footer=44 if credit_lines(cfg) else 0)
 
-    dst = args.out or (cfg.OUTPUT_DIR / "social" / (f"compare_set{args.sets[0]:02d}_vs_set{args.sets[1]:02d}"
-                                                    + ("_takeaway" if args.outro else "") + ".mp4"))
+    dst = args.out or (social.new_folder(cfg.OUTPUT_DIR, cfg.RUN_STAMP_FORMAT)
+                       / (f"compare_set{args.sets[0]:02d}_vs_set{args.sets[1]:02d}"
+                          + ("_takeaway" if args.outro else "") + ".mp4"))
     dst.parent.mkdir(parents=True, exist_ok=True)
     raw = dst.with_name("_raw_" + dst.name)
     writer = cv2.VideoWriter(str(raw), cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))

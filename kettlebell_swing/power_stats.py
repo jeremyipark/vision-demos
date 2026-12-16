@@ -8,7 +8,7 @@ are not independent: p comes from a wild cluster bootstrap that treats the *set*
 the unit (every +/- flip of the sets' residuals), not from pooling all reps. The
 printout and .csv also give r and p within sets: rep to rep, set averages removed.
 
-Writes data/output/social/power_stats.png and .csv.
+Writes power_stats.png and .csv into a new data/output/social_<timestamp>/.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from matplotlib.figure import Figure
 
 import config as cfg
 import hinge_power
+from src import social
 from src.text import resolve_font
 
 BG, FG, MUTED, GRID = "#14161a", "#f2f4f7", "#8b9199", "#2a2e35"
@@ -150,8 +151,7 @@ def main(argv=None) -> int:
     text(0.585, 0.125, "Bright = p < 0.05, with sets (not reps) as the unit.\nA correlation, not proof of cause.",
          15, MUTED, va="center", linespacing=1.5)
 
-    out = cfg.OUTPUT_DIR / "social" / "power_stats.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    out = social.new_folder(cfg.OUTPUT_DIR, cfg.RUN_STAMP_FORMAT) / "power_stats.png"
     fig.savefig(out, facecolor=BG)
     with out.with_suffix(".csv").open("w", newline="") as f:
         w = csv.writer(f)
