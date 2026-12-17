@@ -1,0 +1,13 @@
+# conda env create -f environment.yml && conda activate real_time
+#
+# Only the relay's own needs: the page runs in your browser and the models on
+# the gateway, so there is no OpenCV, ffmpeg or model weights here.
+name: real_time
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - fastapi>=0.115
+  - uvicorn>=0.30
+  - websockets>=14
+  - qrcode   # optional: prints a QR code of the phone link in the terminal (--https)

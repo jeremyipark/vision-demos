@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live VLM Run</title>
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #14181d; --line: #232a32; --text: #e8ecf1; --dim: #8b96a3;
+    --pose: #3ddc97; --sam: #4cc3ff; --hand: #b48cff; --warn: #f5c451; --bad: #ff5d6c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header span { color: var(--dim); }
+  .stage { position: relative; background: #000; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .frame { position: absolute; inset: 0; }   /* everything on the video: the whole stage, or a square in its middle */
+  .stage.square .frame { inset: 0 auto; left: 50%; transform: translateX(-50%); height: 100%; aspect-ratio: 1; max-width: 100%; }
+  .frame { container-type: size; }   /* so the credit can size itself to the frame (cqw), like the rendered demos */
+  .credit { position: absolute; right: 1.7cqw; bottom: 1.7cqw; z-index: 4; pointer-events: none; display: flex; gap: 2.2cqw;
+            font-size: max(11px, 1.56cqw); font-weight: 500; color: #b4b4b4; text-shadow: 0 1px 3px rgba(0,0,0,.85); white-space: nowrap; }
+  .credit b { color: #787878; font-weight: 500; }
+  .frame > video, .frame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .stage.mirror video { transform: scaleX(-1); }
+  .stage.synced video { visibility: hidden; }   /* the canvas draws the frame the results belong to */
+  .stage:fullscreen { border: 0; border-radius: 0; aspect-ratio: auto; cursor: none; }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); text-align: center; padding: 24px; }
+  .fps { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+  .fps[hidden] { display: none; }
+  .fps div { background: rgba(10,12,15,.72); border-radius: 10px; padding: 6px 12px; font-size: clamp(14px, 1.6vw, 22px); font-weight: 650; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; }
+  .fps small { color: var(--dim); font-weight: 500; font-size: .7em; }
+  .fps div[hidden] { display: none; }
+  .fps .live { order: 99; background: #c9403c; color: #fff; border: 1px solid #e06a66; border-radius: 6px; padding: 3px 12px 3px 8px; font-size: clamp(13px, 1.4vw, 19px); font-weight: 800; letter-spacing: .04em; gap: 8px; }
+  .fps .live i { width: .75em; height: .75em; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .18em rgba(255,255,255,.35); animation: livepulse 1.6s ease-in-out infinite; }
+  .fps .pen { order: 100; font-size: clamp(12px, 1.2vw, 16px); padding: 3px 10px; border-radius: 6px; font-weight: 700; letter-spacing: .03em; }
+  .fps .pen.down { background: #1f9d63; color: #fff; }
+  .fps .pen.up { background: rgba(10,12,15,.72); color: var(--dim); }
+  @keyframes livepulse { 50% { opacity: .35; } }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .side { position: absolute; top: 12px; left: 12px; bottom: 12px; width: 320px; max-width: 80%; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; z-index: 5; padding-right: 2px; scrollbar-width: thin; }
+  .side[hidden] { display: none; }
+  .side > * { flex: none; }
+  .side .card { background: rgba(14,17,21,.86); backdrop-filter: blur(8px); }
+  .menu-btn { position: absolute; top: 12px; left: 12px; z-index: 6; padding: 6px 12px; background: rgba(14,17,21,.86); }
+  .stage.menu-open .menu-btn { display: none; }
+  .side .close { justify-self: end; padding: 3px 10px; font-size: 12px; background: rgba(14,17,21,.86); }
+  .stage.menu-open:fullscreen { cursor: auto; }
+  .presets { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .presets button { padding: 2px 9px; font-size: 12px; border-radius: 99px; }
+  .fps { top: 12px; right: 12px; }
+  .card dl, .card .msg:not(.warn), .card .sub { display: none; }
+  .card .msg.warn { margin-top: 4px; }
+  .card { padding: 10px 12px; }
+  .opts { margin-top: 8px; }
+  .card h2 { margin: 0; }
+  .settings summary { cursor: pointer; font-size: 12px; color: var(--dim); padding: 8px 6px; list-style: none; }
+  .settings { position: relative; }
+  .settings-body { position: absolute; bottom: 38px; left: 0; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; z-index: 9; white-space: nowrap; }
+  .settings-body select { padding: 3px 6px; font-size: 12px; }
+  [hidden] { display: none !important; }
+  #cards { display: contents; }
+  .more > summary { cursor: pointer; color: var(--dim); font-size: 12px; list-style: none; padding: 4px 0; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary::before { content: "\25B8  "; }
+  .more[open] > summary::before { content: "\25BE  "; }
+  .prompt button.ok { padding: 0 12px; font-size: 16px; }
+  .side .card { flex: none; }
+  .card h2 .mname { font-size: 14px; font-weight: 650; }
+  .card h2 .x { margin-left: 6px; padding: 0 8px; font-size: 18px; line-height: 1.2; background: transparent; border-color: transparent; color: var(--dim); }
+  .card h2 .x:hover { color: var(--text); }
+  .add { background: rgba(14,17,21,.86); padding: 8px 10px; width: 100%; color: var(--dim); }
+  #adj-hint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; background: #f5c451; color: #231a02; font-weight: 650; padding: 6px 14px; border-radius: 99px; pointer-events: none; white-space: nowrap; }
+  .stage.adjusting { cursor: crosshair; }
+  .wheelrow { display: flex; gap: 12px; align-items: center; margin-top: 4px; }
+  #wheel { border-radius: 50%; cursor: crosshair; touch-action: none; flex: none; }
+  .wheelctl { display: grid; gap: 8px; font-size: 12px; color: var(--dim); flex: 1; }
+  .wheelctl input[type=color] { width: 100%; height: 34px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  .wheelctl input[type=range] { width: 100%; }
+  .swatches { display: flex; gap: 4px; flex-wrap: wrap; }
+  .swatches i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #fff4; cursor: pointer; }
+  #pen-toggle.up { background: var(--warn); color: #231a02; border-color: var(--warn); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card.off dl, .card.off .opts, .card.off .msg { display: none; }
+  .card.unavailable { opacity: .55; }
+  .card h2 { margin: 0 0 2px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .sub { color: var(--dim); font-size: 12px; margin-bottom: 10px; }
+  .chip { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  .chip.live { color: var(--pose); border-color: var(--pose); }
+  .chip.warming, .chip.connecting, .chip.renewing { color: var(--warn); border-color: var(--warn); }
+  .chip.error { color: var(--bad); border-color: var(--bad); }
+  .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--text); font-weight: 600; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 10px 0 0; }
+  dt { color: var(--dim); } dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+  .msg { margin-top: 6px; font-size: 12px; color: var(--dim); min-height: 1em; overflow-wrap: anywhere; }
+  .msg.warn { color: var(--warn); }
+  .opts { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--dim); margin-top: 10px; }
+  .opts label { cursor: pointer; }
+  .opts input[type=range] { width: 110px; }
+  .opts select { padding: 3px 6px; font-size: 12px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  button, select, input[type=text] { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; }
+  button, select { cursor: pointer; }
+  button.primary { background: var(--pose); color: #06110b; border-color: var(--pose); font-weight: 650; }
+  button.stop { background: var(--bad); border-color: var(--bad); color: #1a0508; font-weight: 650; }
+  .prompt { display: flex; gap: 6px; margin-top: 10px; }
+  .prompt input { flex: 1; min-width: 0; padding: 5px 10px; }
+  .prompt button { padding: 5px 12px; }
+  .note { color: var(--dim); font-size: 12px; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  .keypill { margin-left: auto; padding: 5px 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 7px; }
+  .keypill b { font-weight: 650; }
+  .keypill .dot { width: 8px; height: 8px; }
+  dialog#key-dlg { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; width: min(460px, calc(100vw - 32px)); }
+  dialog#key-dlg::backdrop { background: rgba(0,0,0,.6); }
+  #key-dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  #key-dlg p { margin: 0 0 12px; color: var(--dim); font-size: 13px; }
+  #key-dlg p b { color: var(--text); font-weight: 600; }
+  #key-dlg a { color: var(--sam); }
+  #key-dlg ul { margin: 0 0 14px; padding-left: 18px; color: var(--dim); font-size: 13px; }
+  #key-dlg .keyrow { display: flex; gap: 6px; }
+  #key-dlg input.masked { -webkit-text-security: disc; text-security: disc; }
+  #key-dlg input[type=text] { flex: 1; min-width: 0; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: 13px; }
+  #key-dlg .reveal { padding: 6px 10px; font-size: 12px; }
+  #key-dlg label.save { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 4px; font-size: 13px; cursor: pointer; }
+  #key-dlg label.save input { margin-top: 3px; }
+  #key-dlg label.save code { font-size: 12px; background: #0b0d10; padding: 1px 5px; border-radius: 4px; }
+  #key-dlg .why { margin: 0 0 4px 24px; font-size: 12px; }
+  #key-dlg .err { color: var(--bad); font-size: 12px; min-height: 1.2em; margin: 6px 0 0; }
+  #key-dlg .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  #key-dlg .current { font-size: 12px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <div class="stage mirror synced" id="stage"><div class="frame">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <button class="menu-btn" id="menu-btn">Menu</button>
+      <aside class="side" id="menu" hidden>
+        <button class="close" id="menu-close">Hide &times;</button>
+
+        <div id="cards"></div>
+        <select id="add-model" class="add" autocomplete="off"><option value="">+ Add model</option></select>
+
+        <div class="card" id="card-draw">
+          <h2><span class="dot" style="background:linear-gradient(135deg,#ff5d6c,#f5c451,#3ddc97,#4cc3ff)"></span>
+            <label class="switch"><input type="checkbox" id="draw-on"> Draw</label><span class="chip" id="draw-chip">off</span></h2>
+          <div id="draw-body" hidden>
+          <div class="opts">
+            <label>With</label><select id="dsrc"></select>
+            <label id="djoint-l">Joint</label>
+            <select id="djoint">
+              <option value="any">Higher wrist</option><option value="10">Right wrist</option><option value="9">Left wrist</option>
+              <option value="0">Nose</option><option value="8">Right elbow</option><option value="7">Left elbow</option>
+              <option value="16">Right ankle</option><option value="15">Left ankle</option>
+            </select>
+            <label id="hjoint-l">Joint</label>
+            <select id="hjoint"><option value="8">Index tip</option><option value="4">Thumb tip</option><option value="12">Middle tip</option><option value="0">Wrist</option></select>
+            <label id="btip-l">Tip</label>
+            <select id="btip" autocomplete="off"><option value="c" selected>Centre</option><option value="auto">Away from hand</option><option value="top">Top end</option><option value="bottom">Bottom end</option></select>
+          </div>
+          <div class="wheelrow">
+            <canvas id="wheel" width="132" height="132"></canvas>
+            <div class="wheelctl">
+              <input type="color" id="color" value="#e5222d">
+              <input type="range" id="bright" min="0.15" max="1" step="0.01" value="1" aria-label="Brightness">
+              <div class="swatches" id="swatches"></div>
+            </div>
+          </div>
+          <div class="opts">
+            <label for="texture">Brush</label>
+            <select id="texture">
+              <option value="solid">Solid</option><option value="soft">Airbrush</option><option value="marker">Marker</option>
+              <option value="neon">Neon</option><option value="spray">Spray</option><option value="chalk">Chalk</option>
+              <option value="dots">Dotted</option><option value="rainbow">Rainbow</option><option value="eraser">Eraser</option>
+            </select>
+            <label for="bsize">Size <b id="bsize-val">10</b></label><input type="range" id="bsize" min="2" max="60" step="1" value="10">
+            <label for="bsmooth">Smooth <b id="bsmooth-val">0.60</b></label><input type="range" id="bsmooth" min="0" max="0.9" step="0.05" value="0.6">
+            <label for="bhold">Bridge <b id="bhold-val">400</b> ms</label><input type="range" id="bhold" min="0" max="1000" step="50" value="400">
+            <label for="ppress">Pen down</label>
+            <select id="ppress" autocomplete="off"><option value="hold" selected>Hold Space</option><option value="manual">Toggle (Space)</option><option value="push">Push toward camera</option></select>
+            <label for="pthr" id="pthr-l">Push +<b id="pthr-val">10</b>%</label><input type="range" id="pthr" min="3" max="40" step="1" value="10">
+            <label for="plift" id="plift-l">Lift -<b id="plift-val">6</b>%</label><input type="range" id="plift" min="2" max="20" step="1" value="6">
+          </div>
+          <input type="hidden" id="bopa" value="1"><input type="hidden" id="bopa-val"><input type="checkbox" id="bcursor" checked hidden>
+          <div class="controls" style="margin-top:8px">
+            <button type="button" id="pen-toggle">Pen down <kbd>Space</kbd></button>
+            <button type="button" id="ink-clear">Clear <kbd>C</kbd></button>
+            <button type="button" id="ink-save">Save</button>
+            <button type="button" id="adj-btn">Adjust tip</button>
+            <button type="button" id="adj-reset" hidden>Reset tip</button>
+            <button type="button" id="rest-btn" hidden>Reset depth</button>
+          </div>
+          </div>
+        </div>
+      </aside>
+      <div class="credit" id="credit" hidden></div>
+      <div class="fps" id="hud" hidden><div class="live"><i></i>LIVE</div></div>
+      <div id="adj-hint" hidden></div>
+      <div class="empty" id="empty">Press Start</div>
+    </div></div>
+    <div class="controls">
+      <button id="toggle" class="primary">Start</button>
+      <button id="full">Fullscreen <kbd>F</kbd></button>
+      <details class="settings"><summary>Settings</summary>
+        <div class="settings-body">
+          <label class="note">Send
+            <select id="rate"><option value="15">15 fps</option><option value="20">20 fps</option><option value="30">30 fps</option><option value="60">60 fps</option><option value="0" selected>every frame</option></select>
+          </label>
+          <label class="note">Frame
+            <select id="size"><option value="384">384</option><option value="512">512</option><option value="640" selected>640</option><option value="960">960</option></select>
+          </label>
+          <label class="note">Display
+            <select id="display"><option value="synced" selected>synced</option><option value="live">live</option></select>
+          </label>
+          <label class="note" title="Crops the view and the frames sent to the models to this shape">Aspect
+            <select id="aspect"><option value="camera" selected>camera</option><option value="square">square 1:1</option></select>
+          </label>
+          <label class="note"><input type="checkbox" id="mirror" checked> Mirror</label>
+        </div>
+      </details>
+      <span class="note" id="cost">$0/hr</span>
+      <button type="button" class="keypill" id="key-btn" title="VLM Run API key"><span class="dot"></span><span id="key-label">API key</span></button>
+    </div>
+    <p class="note" id="usage" hidden></p>
+  </section>
+</main>
+
+<dialog id="key-dlg">
+  <form id="key-form" method="dialog" autocomplete="off">
+    <h3>VLM Run API key</h3>
+    <p><b>No key needed to try it.</b> Without one, the demo runs on the gateway's free anonymous tier:</p>
+    <ul>
+      <li>one model at a time, on 1 session at 10 fps</li>
+      <li>each session lasts 2 minutes, then reconnects by itself</li>
+    </ul>
+    <p>With your own key from <a href="https://app.vlm.run" target="_blank" rel="noopener">app.vlm.run</a> (Settings &rarr; API keys) you can run several sessions at once (how many depends on your plan): several models side by side, or more fps on one. Sessions are billed per hour at each model's price.</p>
+    <div class="current" id="key-current" hidden></div>
+    <div class="keyrow">
+      <!-- type=text with dots drawn by CSS, not type=password: a password field makes Chrome (and password
+           managers) offer to save the key. The data-* attributes keep 1Password, LastPass and Bitwarden out too. -->
+      <input type="text" class="masked" id="key-input" placeholder="Paste your API key" spellcheck="false" autocomplete="off"
+             autocapitalize="off" autocorrect="off" data-1p-ignore data-lpignore="true" data-bwignore aria-label="VLM Run API key">
+      <button type="button" class="reveal" id="key-reveal">Show</button>
+    </div>
+    <label class="save"><input type="checkbox" id="key-save"><span>Save it to <code id="key-path">.env</code> so it loads next time</span></label>
+    <p class="why" id="key-why">The file stays on this computer and is gitignored. Leave this off to use the key for this run only.</p>
+    <p class="err" id="key-err"></p>
+    <div class="actions">
+      <button type="button" id="key-anon">Continue anonymously</button>
+      <button type="submit" class="primary" id="key-use">Use this key</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// ── models: the order and names match MODELS in server.py (bit i = i-th entry) ──────
+// Only the models you add show a card. `pick`: its name in the + Add model list. `minId`: its min-score slider; `lanes`: sessions it opens by default.
+const MODELS = {
+  sam:   { label: "SAM 3.1", pick: "SAM 3.1: Segmentation", color: "#4cc3ff", bit: 1, price: 2.0, lanes: 3, minId: "minscore", min: 0.3,
+           prompt: { value: "apple", presets: ["apple", "cup", "hand", "pen", "person"] },
+           extra: `<label for="boxes">Boxes</label><input type="checkbox" id="boxes" checked>` },
+  pose:  { label: "ViTPose", pick: "ViTPose: Pose estimation", color: "#3ddc97", bit: 2, price: 1.5, lanes: 3, minId: "kpmin", min: 0.3,
+           extra: `<label for="face">Face points</label><input type="checkbox" id="face">` },
+  hands: { label: "HaMeR hands", pick: "HaMeR: Hand pose estimation", color: "#b48cff", bit: 4, price: 3.0, lanes: 2, minId: "min-hands", min: 0.5 },
+  ocr:   { label: "PP-OCR text", pick: "PP-OCR: Text", color: "#f5c451", bit: 8, price: 1.0, lanes: 1, minId: "min-ocr", min: 0.5 },
+  det:   { label: "RF-DETR objects", pick: "RF-DETR: Objects", color: "#ff9f43", bit: 16, price: 1.5, lanes: 2, minId: "min-det", min: 0.4 },
+  seg:   { label: "RF-DETR masks", pick: "RF-DETR: Masks", color: "#ff5db4", bit: 32, price: 1.5, lanes: 2, minId: "min-seg", min: 0.4,
+           extra: `<label for="boxes-seg">Boxes</label><input type="checkbox" id="boxes-seg" checked>` },
+  cap:   { label: "Gemma captions", pick: "Gemma 4: Captions", color: "#7ee0ff", bit: 64, price: 3.0, lanes: 1,
+           prompt: { value: "Describe what is happening in one short sentence.",
+                     presets: [["Caption", "Describe what is happening in one short sentence."], ["Holding?", "What object is the person holding?"], ["Mood", "Describe the person's expression in a few words."]] } },
+};
+let LANE_FPS = 10;           // the gateway's cap per session; read from session.created (it was 20, now 10)
+const RATE_BURST = 2;         // frames one session may bank, the same allowance the gateway keeps
+let INFLIGHT_PER_LANE = 4;    // asked for in server.py (MAX_INFLIGHT); the gateway may grant fewer (anonymous: 1)
+const LOST_MS = 5000;         // a sent frame with no result by then was dropped on the way
+const STALE_MS = 600;         // live mode: hide a model's overlay once its last result is this old
+const HISTORY = 40;           // results kept per model, for the synced display
+const FRAME_BUFFER = 18;      // synced pictures kept; 60 fps for SAM's ~300 ms round trip is about 18
+let sessionLimit = 1;        // gateway sessions the key may hold at once: 1 anonymous, 5 with a key (updated from its error)
+let keyInfo = { mode: "anonymous", sessions: 1 };   // from server.py's /key: never the key itself
+const COCO_EDGES = [[15,13],[13,11],[16,14],[14,12],[11,12],[5,11],[6,12],[5,6],[5,7],[6,8],[7,9],[8,10],[1,2],[0,1],[0,2],[1,3],[2,4],[3,5],[4,6]];
+const FACE = new Set([0, 1, 2, 3, 4]);   // nose, eyes, ears
+const SAM_COLORS = [[76,195,255],[255,122,89],[180,140,255],[245,196,81],[255,93,180],[61,220,151]];
+
+const $ = (id) => document.getElementById(id);
+const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d");
+const stage = $("stage"), empty = $("empty"), hud = $("hud");
+const query = new URLSearchParams(location.search);
+const useVideo = query.has("video");
+const median = (xs) => xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : null;
+const fmt = (ms) => ms == null ? "–" : `${Math.round(ms)} ms`;
+const synced = () => $("display").value === "synced";
+
+function cardHTML(name, m) {
+  const lanes = [1, 2, 3].map((n) => `<option${n === m.lanes ? " selected" : ""}>${n}</option>`).join("");
+  const prompt = m.prompt ? `
+      <form class="prompt" data-prompt-form>
+        <input type="text" data-prompt value="${m.prompt.value}" autocomplete="off" spellcheck="false" aria-label="${m.label} prompt">
+        <button type="submit" class="ok" title="Apply" aria-label="Apply">&#10003;</button>
+      </form>
+      <div class="presets" data-presets>${m.prompt.presets.map((p) => { const [t, v] = Array.isArray(p) ? p : [p, p]; return `<button type="button" data-v="${v}">${t}</button>`; }).join("")}</div>` : "";
+  const min = m.minId ? `<label for="${m.minId}">Min score <b id="${m.minId}-val">${m.min.toFixed(2)}</b></label>
+        <input type="range" id="${m.minId}" min="0" max="0.9" step="0.05" value="${m.min}">` : "";
+  return `<div class="card" id="card-${name}" data-model="${name}" hidden>
+      <h2><span class="dot" style="background:${m.color}"></span><span class="mname">${m.label}</span><span class="chip" data-chip>idle</span><button type="button" class="x" data-remove title="Remove">&times;</button></h2>
+      <input type="checkbox" data-on hidden><input type="checkbox" data-show checked hidden>${prompt}
+      <details class="more"><summary>Details</summary>
+        <div class="opts"><label>Sessions</label><select data-lanes>${lanes}</select>${min}${m.extra || ""}</div>
+        <dl></dl>
+      </details><div class="msg" data-msg></div>
+    </div>`;
+}
+$("cards").innerHTML = Object.entries(MODELS).map(([n, m]) => cardHTML(n, m)).join("");
+
+let socket = null, mediaStream = null, running = false, starting = false, nextId = 1;
+let sentFrames = 0, sentBytes = 0;
+const frames = new Map();   // frame id -> {bitmap, t}: what was on camera when that frame was sent (synced display)
+
+// ── one model on the page: its card, its lanes' states, its results ─────────────────
+class Stream {
+  constructor(name) {
+    this.name = name; this.meta = MODELS[name];
+    this.card = document.querySelector(`[data-model=${name}]`);
+    this.on = this.card.querySelector("[data-on]");
+    this.show = this.card.querySelector("[data-show]");
+    this.lanesPick = this.card.querySelector("[data-lanes]");
+    this.promptInput = this.card.querySelector("[data-prompt]");
+    this.chip = this.card.querySelector("[data-chip]");
+    this.msg = this.card.querySelector("[data-msg]");
+    const stats = { rate: "Results / s", lanes: "Lanes live", server: "Model latency (p50)", rtt: "Round trip (p50)", count: name === "pose" ? "People" : "Instances", dropped: "Dropped" };
+    this.card.querySelector("dl").innerHTML = Object.entries(stats).map(([k, v]) => `<dt>${v}</dt><dd data-stat="${k}">–</dd>`).join("");
+    this.hudRow = document.createElement("div");
+    this.hudRow.innerHTML = `<span class="dot" style="background:${this.meta.color}"></span>${this.meta.label} <b>–</b> fps <small></small>`;
+    hud.append(this.hudRow);
+    this.hudFps = this.hudRow.querySelector("b");
+    this.hudRtt = this.hudRow.querySelector("small");
+    this.stats = {};
+    for (const el of this.card.querySelectorAll("[data-stat]")) this.stats[el.dataset.stat] = el;
+    this.gen = 0; this.lanes = []; this.state = "idle"; this.token = 0;
+    this.reset();
+  }
+  reset() {
+    this.sentAt = new Map();   // frame id -> performance.now() when it was handed to the relay
+    this.credit = 1; this.credited = null;
+    this.server = []; this.rtt = []; this.times = []; this.dropped = 0;
+    this.history = [];
+  }
+  params() { return this.promptInput ? { prompt: this.promptInput.value.trim() || this.promptInput.defaultValue } : {}; }
+  liveLanes() { return this.lanes.filter((s) => s === "live").length; }
+  open() {
+    this.token += 1;
+    // The relay's gen restarts on every new socket (Stop, Start); the token already drops stale events.
+    this.gen = 0;
+    this.reset(); this.lanes = []; this.setState("connecting");
+    socket.send(JSON.stringify({ type: "open", stream: this.name, params: this.params(),
+      lanes: Number(this.lanesPick.value), token: this.token }));
+  }
+  close() {
+    this.token += 1;   // results still in flight belong to the session we just dropped
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "close", stream: this.name }));
+    this.reset(); this.lanes = []; this.setState("idle");
+  }
+  setState(state, message = "") {
+    // A session that just became live starts with one frame of credit, same as the gateway.
+    if (state === "live" && this.state !== "live") { this.credited = null; this.sentAt.clear(); }
+    this.state = state;
+    const label = state === "live" && this.lanes.length > 1 ? `live ${this.liveLanes()}/${this.lanes.length}` : state;
+    if (this.chip.textContent !== label) this.chip.textContent = label;
+    this.chip.className = `chip ${state}`;
+    this.msg.textContent = message; this.msg.className = state === "live" ? "msg" : "msg warn";
+  }
+  onStatus(event) {
+    if (event.gen < this.gen) return;                     // from sessions this page already replaced
+    if (event.gen > this.gen) { this.gen = event.gen; this.lanes = []; }
+    if (!this.on.checked && event.state !== "idle") return;
+    if (event.state === "idle" && this.lanes[event.lane] === "error") return;   // a failed lane ends idle: keep its error
+    if (event.state === "error") {
+      console.warn(`${this.name} lane ${event.lane}:`, event.message);
+      const m = /holds (\d+) WebSocket session/.exec(event.message || "");   // the plan's limit, from the gateway itself
+      if (m) sessionLimit = Number(m[1]);
+    }
+    this.lanes[event.lane] = event.state;
+    const n = Number(this.lanesPick.value), lanes = [...Array(n)].map((_, i) => this.lanes[i] || "connecting");
+    const failed = lanes.filter((s) => s === "error").length;
+    if (lanes.includes("live")) {
+      const s = event.session;
+      if (s && s.max_fps > 0) LANE_FPS = s.max_fps;
+      if (s && s.max_inflight > 0) INFLIGHT_PER_LANE = Math.min(4, s.max_inflight);
+      let message = s ? `session ${s.session_id}, up to ${s.max_fps} fps a lane` : this.msg.textContent;
+      if (failed && event.message) message = `${message} · ${event.message}`;
+      else if (failed) message = `${message} · ${failed} of ${n} lanes failed`;
+      this.setState("live", message);
+      if (useVideo && video.paused) video.play();
+    } else if (lanes.every((s) => s === "idle")) {
+      if (this.on.checked && this.state !== "connecting") this.setState("idle");
+    } else if (lanes.includes("error")) {
+      this.setState("error", event.message || this.msg.textContent);
+    } else if (event.state === "warming" || lanes.includes("warming")) {
+      const fallback = `Model is starting up${event.retry_in ? `, ready in about ${event.retry_in}s` : ""}. Retrying.`;
+      this.setState("warming", event.message || fallback);
+    } else {
+      this.setState(event.state === "idle" ? "connecting" : event.state, event.message || "");
+    }
+    paintStatus();
+  }
+  onEvent(event) {
+    if (event.token !== this.token) return;   // a session this open replaced, or one close() already dropped
+    if (event.type === "status") return this.onStatus(event);
+    if (event.type === "result") {
+      if (event.frame != null) {
+        const sent = this.sentAt.get(event.frame);
+        this.sentAt.delete(event.frame);
+        if (sent != null) this.rtt.push(performance.now() - sent);
+      }
+      if (typeof event.latency_ms === "number") this.server.push(event.latency_ms);
+      this.times.push(performance.now());
+      this.rtt = this.rtt.slice(-40); this.server = this.server.slice(-40);
+      if (event.frame == null) return;
+      if (!event.content || typeof event.content !== "object") event.content = { items: [] };
+      const entry = { frame: event.frame, content: event.content, t: performance.now() };
+      const dup = this.history.findIndex((e) => e.frame === event.frame);
+      if (dup >= 0) this.history[dup] = entry;
+      else {
+        const last = this.history[this.history.length - 1];
+        if (!last || event.frame > last.frame) this.history.push(entry);   // lanes can answer out of order
+        else { const i = this.history.findIndex((e) => e.frame > event.frame); this.history.splice(i < 0 ? this.history.length : i, 0, entry); }
+      }
+      if (this.history.length > HISTORY) this.history.shift();
+      if (this.name === "sam" || this.name === "seg") decodeMask(entry, this.name);
+    } else if (event.type === "frame.dropped" || event.type === "error") {
+      if (event.frame != null) this.sentAt.delete(event.frame);
+      if (event.type === "frame.dropped") this.dropped++;
+      else if (event.message) this.msg.textContent = event.message;
+    }
+  }
+  // Due a frame now? A token bucket at the live lanes' combined fps (LANE_FPS each, and the send-rate cap), banked
+  // like the gateway, so the camera's frames are spread evenly over the lanes without a sustained overrun.
+  due(now) {
+    if (this.state !== "live" || !this.on.checked) return false;
+    const live = this.liveLanes(); if (!live) return false;
+    this.prune(now);
+    if (this.sentAt.size >= live * INFLIGHT_PER_LANE) return false;
+    const want = Number($("rate").value) || Infinity;
+    const fps = Math.min(want, live * LANE_FPS);
+    if (this.credited == null) { this.credited = now; this.credit = 1; }
+    const elapsed = Math.min(1, (now - this.credited) / 1000);
+    this.credit = Math.min(RATE_BURST, this.credit + elapsed * fps);
+    this.credited = now;
+    return this.credit >= 0.999;   // the refill is a float; 20 * 0.05 is not always exactly 1
+  }
+  prune(now) {
+    for (const [id, t] of this.sentAt) if (now - t > LOST_MS) this.sentAt.delete(id);
+  }
+  mark(id, now) { this.sentAt.set(id, now); this.credit -= 1; }
+  forget(id, refund) {
+    if (!this.sentAt.delete(id)) return;
+    if (refund) this.credit = Math.min(RATE_BURST, this.credit + 1);
+  }
+  sent(id, now) { if (this.sentAt.has(id)) this.sentAt.set(id, now); }
+  latest() { return this.history[this.history.length - 1]; }
+  at(frame) {   // the newest result for a frame at or before *frame*
+    for (let i = this.history.length - 1; i >= 0; i--) if (this.history[i].frame <= frame) return this.history[i];
+    return null;
+  }
+  active() { return this.on.checked && this.state === "live" && this.history.length && performance.now() - this.latest().t < 1000; }
+  rate() { const now = performance.now(); this.times = this.times.filter((t) => now - t < 2000); return this.times.length / 2; }
+  updateStats() {
+    const live = this.state === "live", rate = this.rate();
+    const put = (el, value) => { const text = String(value); if (el && el.textContent !== text) el.textContent = text; };
+    put(this.stats.rate, live ? rate.toFixed(1) : "–");
+    put(this.stats.lanes, this.lanes.length ? `${this.liveLanes()} / ${this.lanesPick.value}` : "–");
+    put(this.stats.server, fmt(median(this.server)));
+    put(this.stats.rtt, fmt(median(this.rtt)));
+    put(this.stats.dropped, this.dropped);
+    const e = this.latest();
+    put(this.stats.count, live && e ? countOf(this.name, e) : "–");
+    this.card.classList.toggle("off", !this.on.checked);
+    this.hudRow.hidden = !this.on.checked;
+    put(this.hudFps, live ? rate.toFixed(0) : "–");
+    put(this.hudRtt, live && this.rtt.length ? fmt(median(this.rtt)) : "");
+  }
+}
+
+const streams = Object.fromEntries(Object.keys(MODELS).map((n) => [n, new Stream(n)]));
+const num = (id) => Number($(id).value);
+function countOf(name, e) {
+  const items = e.content.items || [];
+  const id = MODELS[name].minId;
+  return id ? items.filter((i) => (i.score ?? 1) >= num(id)).length : items.length;
+}
+
+// The best instance's long axis: its two ends (normalised, unmirrored) and centroid. Which end is the
+// "tip" is decided later (it needs the hand), so both are kept.
+function maskTint() {
+  const tex = $("texture").value;
+  let base = tex === "rainbow" ? hsv2rgb(ink.hue, 0.9, 1) : tex === "eraser" ? [255, 255, 255]
+    : [1, 3, 5].map((i) => parseInt(brush.hex.slice(i, i + 2), 16));
+  return base.map((v) => Math.round(v + (255 - v) * 0.5));   // halfway to white: the same hue, clearly lighter than the ink
+}
+function maskGeometry(px, W, H, id) {
+  const idx = []; let sx = 0, sy = 0;
+  for (let i = 0, k = 0; i < px.length; i += 4, k++) if (px[i] === id) { const x = k % W, y = (k / W) | 0; idx.push(x, y); sx += x; sy += y; }
+  const n = idx.length / 2; if (n < 20) return null;
+  const cx = sx / n, cy = sy / n; let sxx = 0, sxy = 0, syy = 0;
+  for (let i = 0; i < idx.length; i += 2) { const dx = idx[i] - cx, dy = idx[i + 1] - cy; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; }
+  const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(ang), uy = Math.sin(ang);
+  let lo = Infinity, hi = -Infinity, pl = null, ph = null;
+  for (let i = 0; i < idx.length; i += 2) { const d = (idx[i] - cx) * ux + (idx[i + 1] - cy) * uy; if (d < lo) { lo = d; pl = [idx[i], idx[i + 1]]; } if (d > hi) { hi = d; ph = [idx[i], idx[i + 1]]; } }
+  const nz = (p) => [p[0] / W, p[1] / H];
+  return { c: nz([cx, cy]), a: nz(pl), b: nz(ph), len: (hi - lo) / Math.hypot(W, H), id };
+}
+
+// ── SAM masks: a PNG whose red channel is the instance id; tinted per instance ──────
+function decodeMask(entry, name) {
+  const mask = entry.content.mask;
+  const items = (entry.content.items || []).filter((i) => (i.score ?? 1) >= num(MODELS[name].minId));
+  entry.items = items;
+  if (!mask || mask.format !== "png" || !mask.data || !items.length) { entry.decoded = true; return; }
+  const best = items.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) ? b : a));
+  // One canvas per decode: two SAM results finishing together used to share one and tint each other.
+  const tint = name === "sam" && drawSource() === "sam" ? maskTint() : null;   // Draw: the brush colour, brightened, so mask and ink differ
+  const color = new Map(items.map((it, k) => [it.instance_id, tint || SAM_COLORS[k % SAM_COLORS.length]]));
+  const img = new Image();
+  img.onload = () => {
+    const scratch = document.createElement("canvas");
+    scratch.width = img.width; scratch.height = img.height;
+    const g = scratch.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const data = g.getImageData(0, 0, img.width, img.height), px = data.data;
+    entry.geom = name === "sam" ? maskGeometry(px, img.width, img.height, best.instance_id) : null;
+    for (let i = 0; i < px.length; i += 4) {
+      const c = color.get(px[i]);
+      if (c) { px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 150; } else px[i + 3] = 0;
+    }
+    const out = document.createElement("canvas"); out.width = img.width; out.height = img.height;
+    out.getContext("2d").putImageData(data, 0, 0);
+    entry.mask = out;
+    entry.decoded = true;
+  };
+  img.onerror = () => { entry.decoded = true; };
+  entry.color = color;
+  img.src = mask.data;
+}
+
+// ── drawing ───────────────────────────────────────────────────────────────────────────
+// vision-demos' skeleton palette: cyan left limbs, orange right limbs, green torso, magenta head
+const SIDE_RGB = { L: "rgb(0,200,255)", R: "rgb(255,140,0)", T: "rgb(80,220,80)", H: "rgb(220,80,200)" };
+const LEFT_J = new Set([13, 15]), RIGHT_J = new Set([14, 16]);
+function edgeColor(a, b) {
+  if (FACE.has(a) || FACE.has(b)) return SIDE_RGB.H;
+  const j = [a, b];
+  if (j.some((i) => LEFT_J.has(i)) || (j.includes(5) && (j.includes(7) || j.includes(11))) || (j.includes(7) && j.includes(9))) return SIDE_RGB.L;
+  if (j.some((i) => RIGHT_J.has(i)) || (j.includes(6) && (j.includes(8) || j.includes(12))) || (j.includes(8) && j.includes(10))) return SIDE_RGB.R;
+  return SIDE_RGB.T;
+}
+function drawPose(e, w, h, mx) {
+  const face = $("face").checked, min = num("kpmin"), s = w / 1280;
+  ctx.lineWidth = 4 * s + 1; ctx.lineCap = "round";
+  for (const item of e.content.items || []) {
+    const sc = item.kpts_score || [];
+    const pts = (item.kpts_xy || []).map((p, i) =>
+      p && (p[0] || p[1]) && (sc[i] ?? 1) >= min && (face || !FACE.has(i)) ? [mx(p[0] * w), p[1] * h] : null);
+    for (const [a, b] of COCO_EDGES) {
+      if (!pts[a] || !pts[b]) continue;
+      ctx.strokeStyle = edgeColor(a, b);
+      ctx.beginPath(); ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); ctx.stroke();
+    }
+    for (const p of pts) {
+      if (!p) continue;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 5 * s + 1.5, 0, Math.PI * 2); ctx.fillStyle = "#0b0d10"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4 * s + 1, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+    }
+  }
+}
+
+// corner menu, presets
+const stageEl = $("stage"), menu = $("menu");
+function setMenu(open) { menu.hidden = !open; stageEl.classList.toggle("menu-open", open); }
+$("menu-btn").onclick = () => setMenu(true); $("menu-close").onclick = () => setMenu(false);
+document.querySelectorAll("[data-presets] button").forEach((b) => b.onclick = () => {
+  const f = b.closest(".card").querySelector("[data-prompt]"); f.value = b.dataset.v || b.textContent; f.form.requestSubmit();
+});
+setMenu(true);
+
+function drawSam(e, w, h, mirror, mx, labelOf, boxesId) {
+  if (e.mask) {
+    ctx.save();
+    if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(e.mask, 0, 0, w, h);
+    ctx.restore();
+  }
+  if (!$(boxesId).checked || !e.items) return;
+  const s = w / 1280;
+  ctx.font = `600 ${Math.round(16 * s + 6)}px -apple-system, sans-serif`;
+  for (const it of e.items) {
+    const [bx, by, bw, bh] = it.bbox_xywh || [0, 0, 0, 0];
+    const c = (e.color && e.color.get(it.instance_id)) || SAM_COLORS[0];
+    const x0 = Math.min(mx(bx * w), mx((bx + bw) * w)), y0 = by * h;
+    ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 2 * s + 1;
+    ctx.strokeRect(x0, y0, bw * w, bh * h);
+    const text = `${labelOf(it)} ${it.score != null ? it.score.toFixed(2) : ""}`.trim();
+    const tw = ctx.measureText(text).width + 12, th = 16 * s + 14, ty = y0 - th < 0 ? y0 : y0 - th;
+    ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0, ty, tw, th);
+    ctx.fillStyle = "#06110b"; ctx.textBaseline = "middle"; ctx.fillText(text, x0 + 6, ty + th / 2);
+  }
+}
+
+// ── the other models' overlays ──────────────────────────────────────────────────────
+function tag(x, y, text, color, s) {   // a filled label sitting on top of (x, y)
+  ctx.font = `600 ${Math.round(14 * s + 6)}px -apple-system, sans-serif`; ctx.textBaseline = "middle";
+  const tw = ctx.measureText(text).width + 12, th = 14 * s + 12, ty = y - th < 0 ? y : y - th;
+  ctx.fillStyle = color; ctx.fillRect(x, ty, tw, th); ctx.fillStyle = "#06110b"; ctx.fillText(text, x + 6, ty + th / 2);
+}
+const hashColor = (t) => `rgb(${SAM_COLORS[[...String(t)].reduce((a, c) => a + c.charCodeAt(0), 0) % SAM_COLORS.length]})`;
+function drawDetect(e, w, h, mx, min) {
+  const s = w / 1280; ctx.lineWidth = 3 * s + 1;
+  for (const it of e.content.items || []) {
+    if ((it.score ?? 1) < min || !it.bbox_xywh) continue;
+    const [bx, by, bw, bh] = it.bbox_xywh, x0 = Math.min(mx(bx * w), mx((bx + bw) * w)), c = hashColor(it.label);
+    ctx.strokeStyle = c; ctx.strokeRect(x0, by * h, bw * w, bh * h);
+    tag(x0, by * h, `${it.label || ""} ${it.score != null ? it.score.toFixed(2) : ""}`.trim(), c, s);
+  }
+}
+const FINGERS = [["#ff6b6b", [0, 1, 2, 3, 4]], ["#ffd23f", [0, 5, 6, 7, 8]], ["#3ddc97", [0, 9, 10, 11, 12]], ["#4cc3ff", [0, 13, 14, 15, 16]], ["#b48cff", [0, 17, 18, 19, 20]]];
+function drawHands(e, w, h, mx, min) {
+  const s = w / 1280; ctx.lineCap = "round"; ctx.lineWidth = 4 * s + 1;
+  for (const it of e.content.items || []) {
+    if ((it.score ?? 1) < min || !it.kpts_xy) continue;
+    const P = it.kpts_xy.map((p) => (p && (p[0] || p[1]) ? [mx(p[0] * w), p[1] * h] : null));
+    for (const [c, idx] of FINGERS) {
+      ctx.strokeStyle = c; ctx.beginPath(); let on = false;
+      for (const j of idx) { const p = P[j]; if (!p) { on = false; continue; } if (!on) { ctx.moveTo(...p); on = true; } else ctx.lineTo(...p); }
+      ctx.stroke();
+    }
+    for (const p of P) if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 3.5 * s + 1, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); }
+  }
+}
+function drawOcr(e, w, h, mx, min) {
+  const s = w / 1280; ctx.lineWidth = 2.5 * s + 1; ctx.strokeStyle = MODELS.ocr.color;
+  for (const it of e.content.items || []) {
+    if ((it.score ?? 1) < min || !it.poly_xy) continue;
+    const P = it.poly_xy.map((p) => [mx(p[0] * w), p[1] * h]);
+    ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.stroke();
+    if (it.text) tag(Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), it.text.slice(0, 40), MODELS.ocr.color, s);
+  }
+}
+function drawCaption(e, w, h) {
+  const text = String((e.content.text ?? (e.content.json ? JSON.stringify(e.content.json) : "")) || "").trim();
+  if (!text) return;
+  const s = w / 1280, size = Math.round(20 * s + 8), pad = 12 * s + 6, maxW = w * 0.84;
+  ctx.font = `600 ${size}px -apple-system, sans-serif`; ctx.textBaseline = "top";
+  const lines = []; let cur = "";
+  for (const word of text.split(/\s+/)) { const t = cur ? `${cur} ${word}` : word; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = word; } else cur = t; }
+  if (cur) lines.push(cur);
+  const shown = lines.slice(0, 3), bw = Math.max(...shown.map((l) => ctx.measureText(l).width)) + pad * 2, bh = shown.length * size * 1.25 + pad * 2;
+  const x = (w - bw) / 2, y = h - bh - h * 0.05;
+  ctx.fillStyle = "rgba(10,12,15,.8)"; ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 12 * s + 4); ctx.fill();
+  ctx.fillStyle = "#fff"; shown.forEach((l, i) => ctx.fillText(l, x + pad, y + pad + i * size * 1.25));
+}
+
+// Synced display: show the newest frame every running model has answered, with those answers.
+// The picture is ~one round trip behind the camera, but the overlay sits exactly on it.
+function syncedFrame() {
+  const active = Object.values(streams).filter((s) => s.active() && s.name !== "cap");   // a slow captioner must not hold the picture back
+  if (!active.length || !frames.size) return null;
+  const upTo = Math.min(...active.map((s) => s.latest().frame));
+  let best = null;
+  for (const [id, f] of frames) if (id <= upTo && (!best || id > best.id)) best = { id, ...f };
+  if (!best || performance.now() - best.t > 1000) return null;   // models stalled: fall back to live video
+  for (const [id, f] of frames) if (id < best.id) { f.bitmap.close(); frames.delete(id); }
+  return best;
+}
+
+let painted = 0, spendAt = 0;
+// Dollars spent since this tab opened: open sessions x their $/hr x time open. In sessionStorage, so it survives
+// Stop/Start and reloads, and starts again at $0 when the tab (or the browser) is closed.
+const spend = { tab: Number(sessionStorage.getItem("liveSpendTab") || 0) };
+function paintStatus() {
+  for (const s of Object.values(streams)) s.updateStats();
+  const lanes = Object.values(streams).reduce((a, s) => a + (s.on.checked ? s.liveLanes() : 0), 0);
+  const dollars = Object.entries(streams).reduce((a, [n, s]) => a + (s.on.checked ? s.liveLanes() * (MODELS[n].price || 0) : 0), 0);
+  const asked = Object.values(streams).reduce((a, s) => a + (s.on.checked ? Number(s.lanesPick.value) : 0), 0);
+  const cost = $("cost");
+  const t = performance.now();
+  // Up to 70 s between ticks: a background tab only ticks about once a second (once a minute after a while).
+  if (spendAt && dollars && keyInfo.mode !== "anonymous") { spend.tab += dollars * Math.min(70, (t - spendAt) / 1000) / 3600; sessionStorage.setItem("liveSpendTab", spend.tab.toFixed(6)); }
+  spendAt = t;
+  const text = (keyInfo.mode === "anonymous" ? `${lanes} of ${sessionLimit} session open · anonymous, free` :
+    `${lanes} of ${sessionLimit} sessions open, $${+dollars.toFixed(2)}/hr · $${spend.tab.toFixed(3)} spent in this tab`) +
+    (asked > sessionLimit ? ` · lanes switched on add up to ${asked}: lower one` : "");
+  if (cost.textContent !== text) cost.textContent = text;
+  cost.style.color = asked > sessionLimit ? "var(--warn)" : "";
+}
+
+// ── drawing: ink follows the SAM-tracked object ─────────────────────────────────────
+const ink = { canvas: document.createElement("canvas"), ctx: null, last: null, lastFrame: 0, hue: 0, dist: 0, tip: null, penDown: true };
+ink.ctx = ink.canvas.getContext("2d");
+const brush = { h: 357, s: 0.85, v: 0.9, hex: "#e5222d" };
+const hsv2rgb = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)].map((x) => Math.round(x * 255)); };
+const hex = (rgb) => "#" + rgb.map((x) => x.toString(16).padStart(2, "0")).join("");
+function rgb2hsv(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); let h = 0;
+  if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, mx ? d / mx : 0, mx]; }
+const wheel = $("wheel"), wctx = wheel.getContext("2d");
+function paintWheel() {
+  const n = wheel.width, img = wctx.createImageData(n, n), c = n / 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = x - c + .5, dy = y - c + .5, r = Math.hypot(dx, dy) / c, i = (y * n + x) * 4;
+    if (r > 1) continue;
+    const [R, G, B] = hsv2rgb((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, brush.v);
+    img.data[i] = R; img.data[i + 1] = G; img.data[i + 2] = B; img.data[i + 3] = 255;
+  }
+  wctx.putImageData(img, 0, 0);
+  const a = brush.h * Math.PI / 180, px = c + Math.cos(a) * brush.s * c, py = c + Math.sin(a) * brush.s * c;
+  wctx.beginPath(); wctx.arc(px, py, 6, 0, 7); wctx.lineWidth = 2; wctx.strokeStyle = "#fff"; wctx.stroke();
+  wctx.beginPath(); wctx.arc(px, py, 7.5, 0, 7); wctx.lineWidth = 1; wctx.strokeStyle = "#000"; wctx.stroke();
+}
+function setBrush(fromWheel) {
+  brush.hex = hex(hsv2rgb(brush.h, brush.s, brush.v)); $("color").value = brush.hex; $("bright").value = brush.v; if (fromWheel !== "nowheel") paintWheel();
+}
+function pickWheel(ev) {
+  const r = wheel.getBoundingClientRect(), c = r.width / 2, dx = ev.clientX - r.left - c, dy = ev.clientY - r.top - c;
+  brush.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; brush.s = Math.min(1, Math.hypot(dx, dy) / c); setBrush();
+}
+let wdrag = false;
+wheel.addEventListener("pointerdown", (ev) => { wdrag = true; wheel.setPointerCapture(ev.pointerId); pickWheel(ev); });
+wheel.addEventListener("pointermove", (ev) => { if (wdrag) pickWheel(ev); });
+wheel.addEventListener("pointerup", () => { wdrag = false; addSwatch(); });
+$("bright").addEventListener("input", (ev) => { brush.v = +ev.target.value; setBrush(); });
+$("color").addEventListener("input", (ev) => { const v = ev.target.value; [brush.h, brush.s, brush.v] = rgb2hsv(parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)); setBrush(); });
+$("color").addEventListener("change", addSwatch);
+function addSwatch() {
+  const box = $("swatches"); if ([...box.children].some((i) => i.dataset.hex === brush.hex)) return;
+  const i = document.createElement("i"); i.dataset.hex = brush.hex; i.style.background = brush.hex;
+  i.onclick = () => { const v = i.dataset.hex; [brush.h, brush.s, brush.v] = rgb2hsv(parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)); setBrush(); };
+  box.prepend(i); while (box.children.length > 8) box.lastChild.remove();
+}
+for (const v of ["#ff3b6b", "#ffd23f", "#3ddc97", "#4cc3ff", "#b48cff", "#ffffff"]) { brush.hex = v; addSwatch(); }
+[brush.h, brush.s, brush.v] = rgb2hsv(229, 34, 45); setBrush();
+$("btip").value = "c";   // an apple: the middle of the mask is the steadiest point
+for (const id of ["bsize", "bopa", "bsmooth", "bhold"]) $(id).addEventListener("input", () => { $(`${id}-val`).textContent = id === "bsize" || id === "bhold" ? $(id).value : (+$(id).value).toFixed(2); });
+
+function inkSize(w) { if (ink.canvas.width !== w) { /* keep it simple: a new size starts a new sheet */ } }
+function stroke(a, b, w) {
+  const c = ink.ctx, tex = $("texture").value, size = +$("bsize").value * (w / 1280), alpha = +$("bopa").value;
+  const dist = Math.hypot(b[0] - a[0], b[1] - a[1]); ink.dist += dist;
+  let color = brush.hex;
+  if (tex === "rainbow") { ink.hue = (ink.hue + dist * 0.4) % 360; color = `hsl(${ink.hue},95%,60%)`; }
+  c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.globalAlpha = alpha; c.strokeStyle = color; c.fillStyle = color; c.lineWidth = size;
+  const line = (ox = 0, oy = 0) => { c.beginPath(); c.moveTo(a[0] + ox, a[1] + oy); c.lineTo(b[0] + ox, b[1] + oy); c.stroke(); };
+  if (tex === "eraser") { c.globalCompositeOperation = "destination-out"; c.globalAlpha = 1; c.lineWidth = size * 1.8; line(); }
+  else if (tex === "soft") { c.shadowColor = color; c.shadowBlur = size * 1.2; c.globalAlpha = alpha * 0.55; line(); line(); }
+  else if (tex === "marker") { c.globalAlpha = alpha * 0.4; c.lineWidth = size * 1.6; c.lineCap = "butt"; line(); }
+  else if (tex === "neon") { c.shadowColor = color; c.shadowBlur = size * 2.2; c.lineWidth = size; line(); c.shadowBlur = 0; c.strokeStyle = "#fff"; c.globalAlpha = alpha * 0.9; c.lineWidth = Math.max(1, size * 0.35); line(); }
+  else if (tex === "spray") { const n = Math.ceil(dist / 2 + 6) * 2; for (let i = 0; i < n; i++) { const t = Math.random(), r = Math.sqrt(Math.random()) * size * 1.4, th = Math.random() * 6.283;
+      c.globalAlpha = alpha * (0.25 + Math.random() * 0.5); c.fillRect(a[0] + (b[0] - a[0]) * t + Math.cos(th) * r, a[1] + (b[1] - a[1]) * t + Math.sin(th) * r, 1.6, 1.6); } }
+  else if (tex === "chalk") { c.lineWidth = Math.max(1, size * 0.22); for (let i = 0; i < 6; i++) { c.globalAlpha = alpha * (0.3 + Math.random() * 0.5); line((Math.random() - .5) * size, (Math.random() - .5) * size); } }
+  else if (tex === "dots") { const step = Math.max(6, size * 1.8), n = Math.max(1, Math.floor(ink.dist / step) - Math.floor((ink.dist - dist) / step));
+      for (let i = 1; i <= n; i++) { const t = i / n; c.beginPath(); c.arc(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, size / 2, 0, 7); c.fill(); } }
+  else line();
+  c.restore();
+}
+// feed one tracked position; points are in overlay pixels (already mirrored)
+function inkPoint(pt, w, h) {
+  if (ink.canvas.width !== w || ink.canvas.height !== h) { ink.canvas.width = w; ink.canvas.height = h; ink.last = null; }
+  if (!pt) { ink.last = null; ink.tip = null; return; }
+  const k = +$("bsmooth").value;
+  const p = ink.last ? [ink.last[0] + (pt[0] - ink.last[0]) * (1 - k), ink.last[1] + (pt[1] - ink.last[1]) * (1 - k)] : pt;
+  ink.tip = p;
+  if (penActive() && ink.last && Math.hypot(p[0] - ink.last[0], p[1] - ink.last[1]) < w * 0.35) stroke(ink.last, p, w);
+  ink.last = p;
+}
+// which end of the mask is the tip: the far end from the nearest wrist (ViTPose, if it is on),
+// else the end that is higher on the screen
+function wristsAt(frame) {
+  const e = streams.pose.on.checked && streams.pose.history.length ? streams.pose.at(frame) : null, out = [];
+  for (const it of (e && e.content.items) || []) for (const j of [9, 10]) {
+    const p = (it.kpts_xy || [])[j], sc = (it.kpts_score || [])[j] ?? 1;
+    if (p && (p[0] || p[1]) && sc >= 0.3) out.push(p);
+  }
+  return out;
+}
+function pickTip(e, mode) {
+  const g = e.geom; if (!g) return null;
+  if (mode === "c") return { p: g.c, how: "centre" };
+  const [A, B] = [g.a, g.b];
+  if (mode === "bottom") return { p: A[1] > B[1] ? A : B, how: "bottom" };
+  if (mode === "auto") {
+    const ws = wristsAt(e.frame);
+    if (ws.length) {
+      const near = (q) => Math.min(...ws.map((w) => Math.hypot(w[0] - q[0], w[1] - q[1])));
+      const dA = near(A), dB = near(B);
+      if (Math.min(dA, dB) < Math.max(0.25, g.len * 0.9)) return { p: dA > dB ? A : B, how: "hand" };
+    }
+  }
+  return { p: A[1] < B[1] ? A : B, how: "top" };
+}
+// ── adjustable tip: an offset stored relative to the object, so it follows it as it moves and turns ──
+// Work in "aspect space" (x scaled by the frame's width/height) so angles and lengths are true.
+const adj = { active: false, sam: null, pose: {}, snap: null, frame: null, hover: null };
+const aspect = () => (overlay.width && overlay.height ? overlay.width / overlay.height : 16 / 9);
+const PARENT = { 9: 7, 10: 8, 7: 5, 8: 6, 15: 13, 16: 14 };   // wrist<-elbow, elbow<-shoulder, ankle<-knee
+function frameOf(o, ref, A, fallbackL) {        // an origin, a direction and a length scale
+  let u = [0, -1], L = fallbackL;
+  if (ref) { const dx = (o[0] - ref[0]) * A, dy = o[1] - ref[1], d = Math.hypot(dx, dy); if (d > 0.02) { u = [dx / d, dy / d]; L = d; } }
+  return { o: [o[0] * A, o[1]], u, L };
+}
+function fromOffset(fr, off, A) {               // object-relative offset -> normalised point
+  const v = [-fr.u[1], fr.u[0]];
+  return [(fr.o[0] + fr.u[0] * off.a * fr.L + v[0] * off.c * fr.L) / A, fr.o[1] + fr.u[1] * off.a * fr.L + v[1] * off.c * fr.L];
+}
+function toOffset(fr, q, A) {                   // normalised point -> object-relative offset
+  const dx = q[0] * A - fr.o[0], dy = q[1] - fr.o[1], v = [-fr.u[1], fr.u[0]];
+  return { a: (dx * fr.u[0] + dy * fr.u[1]) / fr.L, c: (dx * v[0] + dy * v[1]) / fr.L };
+}
+// SAM: origin = the mask centre, pointing at the end the Tip rule picks; default offset is the end itself (a=1)
+function samFrame(e) {
+  const mode = $("btip").value, t = pickTip(e, mode === "c" ? "auto" : mode), A = aspect();
+  if (!t || !e.geom) return null;
+  const c = e.geom.c, d = Math.hypot((t.p[0] - c[0]) * A, t.p[1] - c[1]);
+  if (d < 1e-4) return null;
+  const fr = frameOf(c, t.p, A, d); fr.u = [(t.p[0] - c[0]) * A / d, (t.p[1] - c[1]) / d]; fr.L = d; fr.def = { a: 1, c: 0 }; fr.tip = t.p;
+  return fr;
+}
+// Pose: origin = the chosen joint, pointing along the limb that ends in it (elbow -> wrist); default offset is the joint
+function poseFrame(e) {
+  const people = (e.content.items || []).filter((it) => it.kpts_xy);
+  if (!people.length) return null;
+  const it = people.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) ? b : a));
+  const min = num("kpmin"), pt = (j) => { const p = it.kpts_xy[j], sc = (it.kpts_score || [])[j] ?? 1; return p && (p[0] || p[1]) && sc >= min ? p : null; };
+  const sel = $("djoint").value; let j;
+  if (sel === "any") { const a = pt(9), b = pt(10); j = a && b ? (a[1] < b[1] ? 9 : 10) : a ? 9 : b ? 10 : null; } else j = +sel;
+  const P = pt(j); if (j == null || !P) return null;
+  const ref = PARENT[j] != null ? pt(PARENT[j]) : null, fr = frameOf(P, ref, aspect(), 0.2);
+  fr.def = { a: 0, c: 0 }; fr.key = sel; fr.tip = P; fr.ref = ref;
+  return fr;
+}
+function offsetFor(src, fr) { return src === "sam" ? adj.sam : adj.pose[fr.key]; }
+// Hands (HaMeR): a fingertip, with the finger's own joint behind it giving the direction
+const HPARENT = { 8: 6, 4: 2, 12: 10 };
+function handFrame(e) {
+  const hands = (e.content.items || []).filter((it) => it.kpts_xy && (it.score ?? 1) >= num("min-hands"));
+  if (!hands.length) return null;
+  const it = hands.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) ? b : a)), j = +$("hjoint").value;
+  const P = it.kpts_xy[j]; if (!P || !(P[0] || P[1])) return null;
+  const R = HPARENT[j] != null ? it.kpts_xy[HPARENT[j]] : null, fr = frameOf(P, R && (R[0] || R[1]) ? R : null, aspect(), 0.1);
+  fr.def = { a: 0, c: 0 }; fr.key = "h" + j; fr.tip = P; fr.ref = R && (R[0] || R[1]) ? R : null;
+  return fr;
+}
+function handTip(e) { const fr = handFrame(e); if (!fr) return null; const off = adj.pose[fr.key]; return off ? fromOffset(fr, off, aspect()) : fr.tip; }
+function poseTip(e) { const fr = poseFrame(e); if (!fr) return null; const off = offsetFor("pose", fr); return off ? fromOffset(fr, off, aspect()) : fr.tip; }
+function samTip(e) { const fr = samFrame(e); if (!fr) return null; const off = offsetFor("sam", fr); return off ? fromOffset(fr, off, aspect()) : fr.tip; }
+// ── pen pressure: push the object toward the camera ─────────────────────────────────
+// Its apparent size (sqrt of the mask area) grows as it nears the lens. The first results after switching on
+// set the "rest" size; the pen goes down at +N % and comes up again a bit below that (so it doesn't chatter).
+//   - the baseline follows your hand's distance slowly while the pen is up, so no need to start far back;
+//   - a quick push of +N % over it puts the pen down;
+//   - the pen lifts the moment you pull back N % from the deepest point reached (not at a fixed level),
+//     so the retreat never draws; Space held always draws as well.
+const pen = { base: null, m: null, peak: 0, pressed: false };
+let spaceHeld = false;
+const pressMode = () => (drawSource() ? $("ppress").value : "manual");
+const pushMode = () => pressMode() === "push" && drawSource() === "sam";
+const penActive = () => {
+  const m = pressMode();
+  return m === "hold" ? spaceHeld : m === "push" ? pen.pressed || spaceHeld : ink.penDown;
+};
+function resetRest() { pen.base = null; pen.m = null; pen.peak = 0; pen.pressed = false; }
+function sizeOf(e) {
+  const best = (e.items || []).reduce((a, b) => (!a || (b.score ?? 0) > (a.score ?? 0) ? b : a), null);
+  if (!best) return null;
+  const a = best.area ?? (best.bbox_xywh ? best.bbox_xywh[2] * best.bbox_xywh[3] : 0);
+  return a > 0 ? Math.sqrt(a) : null;
+}
+function updatePressure(e) {
+  if (!pushMode()) return;
+  const raw = sizeOf(e); if (raw == null) return;
+  pen.m = pen.m == null ? raw : pen.m * 0.35 + raw * 0.65;     // light smoothing: a heavy one lags behind the pull
+  if (pen.base == null) pen.base = pen.m;
+  const push = num("pthr") / 100, lift = num("plift") / 100;
+  if (!pen.pressed) {
+    pen.base += (pen.m - pen.base) * 0.04;                       // drift with slow changes of distance
+    if (pen.m >= pen.base * (1 + push)) { pen.pressed = true; pen.peak = pen.m; }
+  } else {
+    pen.peak = Math.max(pen.peak, pen.m);
+    if (pen.m <= pen.peak * (1 - lift) || pen.m <= pen.base * (1 + push * 0.4)) pen.pressed = false;
+  }
+}
+function drawSource() { return $("draw-on").checked ? $("dsrc").value : ""; }
+function updateInk(shownId, w, h, mx) {
+  const src = drawSource();
+  if (!src) return;
+  const st = streams[src], min = num("minscore"), mode = $("btip").value;
+  if (ink.canvas.width !== w || ink.canvas.height !== h) { ink.canvas.width = w; ink.canvas.height = h; ink.last = null; }
+  if (st.history.length && st.history[st.history.length - 1].frame < ink.lastFrame) ink.lastFrame = 0;   // a new session restarts the count
+  const now = performance.now();
+  for (const e of st.history) {
+    if (e.frame <= ink.lastFrame) continue;
+    if (shownId != null && e.frame > shownId) break;
+    if (src === "sam" && !e.decoded && now - e.t < 600) break;      // the mask PNG is still decoding
+    ink.lastFrame = e.frame;
+    let p = null;
+    if (src === "sam") {
+      const best = (e.items || []).reduce((a, b) => (!a || (b.score ?? 0) > (a.score ?? 0) ? b : a), null);
+      p = best && best.score >= min ? (mode === "c" ? (e.geom && e.geom.c) : samTip(e)) : null;
+    } else p = src === "pose" ? poseTip(e) : handTip(e);
+    if (p) { ink.lastEntry = e; if (src === "sam") updatePressure(e); }
+    if (p) {
+      // a dropout shorter than "Bridge" keeps the stroke going; a longer one starts a new stroke
+      if (ink.lastT && e.t - ink.lastT > +$("bhold").value) ink.last = null;
+      ink.lastT = e.t;
+      inkPoint([mx(p[0] * w), p[1] * h], w, h);
+    } else ink.tip = null;                          // lost: the dot disappears, the stroke waits
+  }
+}
+function drawInk(w, h) {
+  if (!ink.canvas.width) return;
+  ctx.drawImage(ink.canvas, 0, 0, w, h);
+  if (!drawSource() || !ink.tip) return;
+  // the pen cursor: a faint white ring while the pen is up, the brush colour once it is down
+  const down = penActive(), r = Math.max(6, (+$("bsize").value * w / 1280) / 2 + 3);
+  ctx.save(); ctx.beginPath(); ctx.arc(ink.tip[0], ink.tip[1], r, 0, Math.PI * 2);
+  if (down) { ctx.fillStyle = $("texture").value === "eraser" ? "#fff" : brush.hex; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.lineWidth = 2; ctx.strokeStyle = down ? "rgba(255,255,255,.9)" : "rgba(255,255,255,.6)"; ctx.stroke();
+  ctx.restore();
+}
+function setPen(down) { ink.penDown = down; const b = $("pen-toggle"); b.classList.toggle("up", !down); b.firstChild.textContent = down ? "Pen down " : "Pen up "; }
+$("pen-toggle").onclick = () => setPen(!ink.penDown);
+function clearInk() { ink.ctx.clearRect(0, 0, ink.canvas.width, ink.canvas.height); ink.last = null; }
+$("ink-clear").onclick = clearInk;
+$("ink-save").onclick = () => {
+  const o = document.createElement("canvas"); o.width = overlay.width; o.height = overlay.height; const c = o.getContext("2d");
+  c.fillStyle = "#000"; c.fillRect(0, 0, o.width, o.height);
+  if (!stage.classList.contains("synced")) drawCamera(c, o.width, o.height); else c.drawImage(overlay, 0, 0);
+  if (!stage.classList.contains("synced")) c.drawImage(ink.canvas, 0, 0);
+  const a = document.createElement("a"); a.download = `drawing-${Date.now()}.png`; a.href = o.toDataURL("image/png"); a.click();
+};
+addEventListener("keydown", (ev) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== "range" && document.activeElement.type !== "checkbox") return;
+  if (ev.code === "Space") { ev.preventDefault(); if ($("ppress").value === "manual") { if (!ev.repeat) setPen(!ink.penDown); } else spaceHeld = true; }
+  else if (ev.key === "c") clearInk();
+});
+addEventListener("keyup", (ev) => { if (ev.code === "Space") spaceHeld = false; });
+document.addEventListener("change", (ev) => { if (ev.target.tagName === "SELECT") ev.target.blur(); });   // so Space reaches the page, not a dropdown
+addEventListener("blur", () => { spaceHeld = false; });
+// mouse drawing, for trying brushes without a tracked object
+let mouseDown = false;
+const mousePt = (ev) => { const r = overlay.getBoundingClientRect(), vw = overlay.width, vh = overlay.height, sc = Math.min(r.width / vw, r.height / vh);
+  return [(ev.clientX - r.left - (r.width - vw * sc) / 2) / sc, (ev.clientY - r.top - (r.height - vh * sc) / 2) / sc]; };
+stage.addEventListener("pointerdown", (ev) => { if (adj.active || !$("draw-on").checked || ev.target.closest("#menu, .menu-btn")) return; mouseDown = true; ink.last = null; inkPoint(mousePt(ev), overlay.width, overlay.height); });
+addEventListener("pointermove", (ev) => { if (mouseDown) inkPoint(mousePt(ev), overlay.width, overlay.height); });
+addEventListener("pointerup", () => { if (mouseDown) { mouseDown = false; ink.last = null; } });
+// Draw sources: whichever of SAM / ViTPose is switched on (SAM first). Nothing on: Draw switches SAM on.
+function refreshPressUI() {
+  const poseSrc = $("dsrc").value !== "sam";
+  if (poseSrc && $("ppress").value === "push") $("ppress").value = "hold";   // depth needs SAM
+  $("ppress").querySelector("[value=push]").disabled = poseSrc;
+  const push = $("ppress").value === "push";
+  for (const id of ["pthr", "pthr-l", "plift", "plift-l", "rest-btn"]) $(id).hidden = !push;
+  $("pen-toggle").hidden = $("ppress").value !== "manual";
+}
+function refreshDrawSources() {
+  const sel = $("dsrc"), prev = sel.value, opts = [];
+  if (streams.sam.on.checked) opts.push(["sam", "SAM mask tip"]);
+  if (streams.pose.on.checked) opts.push(["pose", "Pose joint"]);
+  if (streams.hands.on.checked) opts.push(["hands", "Hand joint"]);
+  if (!opts.length) opts.push(["", "Turn on SAM or ViTPose"]);
+  sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+  sel.value = opts.some(([v]) => v === prev) ? prev : opts[0][0];
+  const src = sel.value;
+  for (const id of ["djoint", "djoint-l"]) $(id).hidden = src !== "pose";
+  for (const id of ["hjoint", "hjoint-l"]) $(id).hidden = src !== "hands";
+  for (const id of ["btip", "btip-l"]) $(id).hidden = src !== "sam";
+  refreshPressUI();
+}
+for (const s of Object.values(streams)) s.on.addEventListener("change", () => { refreshDrawSources(); ink.last = null; });
+$("dsrc").addEventListener("change", () => { refreshDrawSources(); ink.last = null; ink.tip = null; });
+$("draw-on").addEventListener("change", () => {
+  const on = $("draw-on").checked; $("draw-chip").textContent = on ? "on" : "off"; $("draw-chip").className = "chip" + (on ? " live" : "");
+  $("draw-body").hidden = !on;
+  if (on && !["sam", "pose", "hands"].some((n) => streams[n].on.checked)) addModel("sam");
+  refreshDrawSources();
+});
+$("ppress").value = "hold";   // Space is the pen pressure unless chosen otherwise (browsers restore old select values)
+refreshDrawSources();
+$("ppress").addEventListener("change", () => { resetRest(); refreshPressUI(); const v = $("ppress").value; if (v === "push") flash("Push the object toward the camera to draw, pull back to lift", 3500); else if (v === "hold") flash("Hold Space to draw", 2500); });
+$("pthr").addEventListener("input", () => { $("pthr-val").textContent = $("pthr").value; });
+$("plift").addEventListener("input", () => { $("plift-val").textContent = $("plift").value; });
+$("rest-btn").onclick = () => { resetRest(); flash("Depth reset: the current distance is the new rest"); };
+streams.sam.card.querySelector("[data-prompt-form]").addEventListener("submit", resetRest);   // a new object: calibrate again
+
+const flash = (msg, ms = 2200) => { const h = $("adj-hint"); h.textContent = msg; h.hidden = false; clearTimeout(flash.t); if (ms) flash.t = setTimeout(() => { if (!adj.active) h.hidden = true; }, ms); };
+function frameFor(src, e) { return src === "sam" ? samFrame(e) : src === "pose" ? poseFrame(e) : handFrame(e); }
+function startAdjust() {
+  const src = drawSource(), e = ink.lastEntry;
+  if (!src || !running) return flash("Start, turn Draw on and hold the object up first");
+  const fr = e && performance.now() - e.t < 2500 ? frameFor(src, e) : null;
+  if (!fr) return flash("Nothing tracked yet: hold the object in view");
+  if (src === "sam" && $("btip").value === "c") $("btip").value = "auto";
+  const snap = document.createElement("canvas"); snap.width = overlay.width; snap.height = overlay.height;
+  const g = snap.getContext("2d");
+  if (!stage.classList.contains("synced")) drawCamera(g, snap.width, snap.height);
+  g.drawImage(overlay, 0, 0);
+  Object.assign(adj, { active: true, snap, frame: fr, src, hover: null });
+  stage.classList.add("adjusting"); flash("Click where the pen tip should be  ·  Esc to cancel", 0);
+}
+function endAdjust() { adj.active = false; stage.classList.remove("adjusting"); $("adj-hint").hidden = true; }
+function adjPoint(ev) {   // a click -> normalised, unmirrored frame coordinates
+  const [x, y] = mousePt(ev), w = overlay.width, h = overlay.height;
+  return [($("mirror").checked ? w - x : x) / w, y / h];
+}
+function drawAdjust(w, h, mx) {
+  ctx.drawImage(adj.snap, 0, 0, w, h);
+  const A = aspect(), fr = adj.frame, s = w / 1280, P = (q) => [mx(q[0] * w), q[1] * h];
+  const origin = [fr.o[0] / A, fr.o[1]];
+  ctx.save(); ctx.lineCap = "round";
+  const tail = adj.src === "sam" ? fr.tip : null, o = P(origin);
+  ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2 * s + 1; ctx.setLineDash([6, 5]);
+  if (tail) { ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(...P(tail)); ctx.stroke(); }
+  else if (fr.ref) { ctx.beginPath(); ctx.moveTo(...P(fr.ref)); ctx.lineTo(...o); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const def = fromOffset(fr, adj.src === "sam" ? (adj.sam || fr.def) : (adj.pose[fr.key] || fr.def), A);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5 * s + 1; ctx.beginPath(); ctx.arc(...P(def), 8 * s + 3, 0, 7); ctx.stroke();   // where it is now
+  if (adj.hover) { const hp = P(adj.hover); ctx.fillStyle = brush.hex; ctx.beginPath(); ctx.arc(...hp, 7 * s + 2, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.stroke(); }
+  ctx.restore();
+}
+$("adj-btn").onclick = () => (adj.active ? endAdjust() : startAdjust());
+$("adj-reset").onclick = () => { const src = drawSource(); if (src === "sam") adj.sam = null; else adj.pose = {}; $("adj-reset").hidden = true; flash("Tip reset to default"); };
+addEventListener("keydown", (ev) => { if (ev.key === "Escape" && adj.active) endAdjust(); });
+stage.addEventListener("pointermove", (ev) => { if (adj.active) adj.hover = adjPoint(ev); });
+stage.addEventListener("pointerdown", (ev) => {
+  if (!adj.active || ev.target.closest("#menu, .menu-btn")) return;
+  ev.stopImmediatePropagation();
+  const off = toOffset(adj.frame, adjPoint(ev), aspect());
+  if (adj.src === "sam") adj.sam = off; else adj.pose[adj.frame.key] = off;
+  $("adj-reset").hidden = false; ink.last = null; endAdjust(); flash("Tip set", 1400);
+}, true);
+
+// ── aspect: the part of the camera frame that is shown and sent (the centre square, or all of it) ──
+function crop() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if ($("aspect").value !== "square" || !vw) return { sx: 0, sy: 0, sw: vw, sh: vh };
+  const side = Math.min(vw, vh);
+  return { sx: Math.round((vw - side) / 2), sy: Math.round((vh - side) / 2), sw: side, sh: side };
+}
+function drawCamera(g, w, h) {   // the live camera, cropped and mirrored as shown
+  const c = crop();
+  g.save(); if ($("mirror").checked) { g.translate(w, 0); g.scale(-1, 1); }
+  g.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, w, h); g.restore();
+}
+function applyAspect() {
+  const square = $("aspect").value === "square";
+  stage.classList.toggle("square", square);
+  localStorage.setItem("liveAspect", $("aspect").value);
+  // Frames and results from before were of the other shape: drop them rather than stretch them.
+  for (const f of frames.values()) f.bitmap.close();
+  frames.clear();
+  for (const st of Object.values(streams)) st.history = [];
+  ink.last = null;
+}
+
+setInterval(() => { if (document.hidden) paintStatus(); }, 1000);   // background tabs get no animation frames, but sessions stay open
+function render() {
+  requestAnimationFrame(render);
+  const now = performance.now();
+  if (now - painted > 250) { painted = now; paintStatus(); }   // rewriting the stats every frame fights the overlay
+
+  if (document.hidden || !running) return;
+  if (!video.videoWidth) return;
+  const { sw: vw, sh: vh } = crop();
+  if (overlay.width !== vw || overlay.height !== vh) { overlay.width = vw; overlay.height = vh; }
+  const w = overlay.width, h = overlay.height, mirror = $("mirror").checked;
+  const mx = mirror ? (x) => w - x : (x) => x;
+  if (adj.active) { drawAdjust(w, h, mx); return; }
+  ctx.clearRect(0, 0, w, h);
+  if (!synced() && frames.size) { for (const f of frames.values()) f.bitmap.close(); frames.clear(); }
+  const shown = synced() ? syncedFrame() : null;
+  // Cropped, the <video> element can't show the crop, so the canvas draws the camera itself. "synced" on
+  // the stage means "the canvas holds the picture" (and hides the <video>), either way.
+  const cropped = stage.classList.contains("square");
+  const syncedOn = !!shown || cropped;
+  if (stage.classList.contains("synced") !== syncedOn) stage.classList.toggle("synced", syncedOn);
+  if (shown) {
+    ctx.save();
+    if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(shown.bitmap, 0, 0, w, h);
+    ctx.restore();
+  } else if (cropped) drawCamera(ctx, w, h);
+  const pick = (s) => {
+    if (!s.on.checked || !s.show.checked || !s.history.length) return null;
+    if (shown) return s.at(shown.id);
+    const e = s.latest(); return performance.now() - e.t < (s.name === "cap" ? 5000 : STALE_MS) ? e : null;
+  };
+  let e;
+  updateInk(shown ? shown.id : null, w, h, mx);
+  const min = (n) => num(MODELS[n].minId);
+  if ((e = pick(streams.seg))) drawSam(e, w, h, mirror, mx, (it) => it.label || "", "boxes-seg");
+  if ((e = pick(streams.det))) drawDetect(e, w, h, mx, min("det"));
+  if ((e = pick(streams.sam))) drawSam(e, w, h, mirror, mx, () => streams.sam.params().prompt, "boxes");   // SAM's live predictions always show
+  if ((e = pick(streams.pose))) drawPose(e, w, h, mx);
+  if ((e = pick(streams.hands))) drawHands(e, w, h, mx, min("hands"));
+  if ((e = pick(streams.ocr))) drawOcr(e, w, h, mx, min("ocr"));
+  if ((e = pick(streams.cap))) drawCaption(e, w, h);
+  drawInk(w, h);                                                                             // the drawing sits on top
+}
+
+// ── capture and send: on every new camera frame, to whichever models are due one ──────
+// JPEG encoding takes ~15-35 ms, so up to ENCODERS frames encode at once (each on its own canvas);
+// one at a time would cap the send rate below 30 fps.
+const ENCODERS = 3;
+const pool = [...Array(ENCODERS)].map(() => {
+  const canvas = document.createElement("canvas");
+  canvas.getContext("2d", { alpha: false });   // the JPEG has no alpha; skipping it is a cheaper upload
+  return canvas;
+});
+let noted = 0;
+async function onCameraFrame() {
+  if (!running) return;
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onCameraFrame);
+  else setTimeout(onCameraFrame, 1000 / 60);
+  try { await captureFrame(); }
+  catch (err) { console.warn("frame encode failed", err); }
+}
+async function captureFrame() {
+  if (!pool.length || !video.videoWidth || !socket || socket.readyState !== WebSocket.OPEN) return;
+  if (socket.bufferedAmount > 2e6) return;   // the network is behind: skip this frame
+  const now = performance.now();
+  const targets = [];
+  for (const s of Object.values(streams)) if (s.due(now)) targets.push(s);
+  if (!targets.length) return;
+  const id = nextId++;
+  for (const s of targets) s.mark(id, now);   // before encoding, so the next camera frame sees them busy
+  const canvas = pool.pop();
+  let bitmap = null, held = false, sent = false;
+  try {
+    // Only the cropped part is sent, at the scale the Frame setting gives the whole camera frame:
+    // 640 px of a 1280×720 camera is 640×360 in full, or 360×360 square.
+    const c = crop(), scale = Math.min(1, num("size") / video.videoWidth);
+    const width = Math.max(1, Math.round(c.sw * scale)), height = Math.max(1, Math.round(c.sh * scale));
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const g = canvas.getContext("2d");
+    // One snapshot for the JPEG and the synced picture, so the skeleton sits on the frame the model saw.
+    if (synced() && typeof createImageBitmap === "function") bitmap = await createImageBitmap(video, c.sx, c.sy, c.sw, c.sh).catch(() => null);
+    if (bitmap) g.drawImage(bitmap, 0, 0, width, height);
+    else g.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.6));
+    if (!running || !blob || !socket || socket.readyState !== WebSocket.OPEN) return;
+    if (bitmap) {
+      frames.set(id, { bitmap, t: now });
+      held = true;
+      while (frames.size > FRAME_BUFFER) {
+        const oldest = frames.entries().next().value;
+        if (!oldest) break;
+        oldest[1].bitmap.close();
+        frames.delete(oldest[0]);
+      }
+    }
+    const head = new Uint8Array(5); let mask = 0;
+    for (const s of targets) mask |= s.meta.bit;
+    head[0] = mask; new DataView(head.buffer).setUint32(1, id);
+    const sentAt = performance.now();
+    for (const s of targets) s.sent(id, sentAt);
+    socket.send(new Blob([head, blob]));
+    sent = true;
+    sentFrames++; sentBytes += blob.size;
+    if (sentAt - noted > 500) {
+      noted = sentAt;
+      $("usage").textContent = `Sent ${sentFrames} frames (${(sentBytes / 1e6).toFixed(1)} MB), ${width}×${height} JPEG, ~${Math.round(blob.size / 1000)} kB each`;
+    }
+  } finally {
+    if (!sent) {
+      for (const s of targets) s.forget(id, true);
+      if (held) { const kept = frames.get(id); if (kept) { kept.bitmap.close(); frames.delete(id); } }
+      else if (bitmap) bitmap.close();
+    }
+    pool.push(canvas);
+  }
+}
+
+function connect() {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  socket = new WebSocket(`${scheme}://${location.host}/ws?k=${encodeURIComponent(query.get("k") || "")}`);
+  socket.onopen = () => Object.values(streams).forEach((s) => s.on.checked && s.open());
+  socket.onmessage = (event) => {
+    let msg; try { msg = JSON.parse(event.data); } catch { return; }
+    const s = streams[msg && msg.stream]; if (s) s.onEvent(msg);
+  };
+  socket.onclose = () => {
+    if (running) Object.values(streams).forEach((s) => s.on.checked && s.setState("error", "relay connection closed (is server.py running? is the ?k= code right?)"));
+  };
+}
+
+async function start() {
+  if (running || starting) return;
+  starting = true;
+  const toggle = $("toggle");
+  toggle.disabled = true;
+  toggle.textContent = "Starting…";
+  try {
+    try {
+      if (useVideo) {
+        video.src = `/video?k=${encodeURIComponent(query.get("k") || "")}`; video.loop = true;
+        $("mirror").checked = false; stage.classList.remove("mirror");
+      } else {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 }, facingMode: "user" }, audio: false });
+        video.srcObject = mediaStream;
+        await video.play();
+      }
+    } catch (err) {
+      if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = null;
+      video.pause(); video.srcObject = null; video.removeAttribute("src");
+      empty.textContent = `Camera unavailable: ${err.message}`;
+      return;
+    }
+    running = true;
+    empty.style.display = "none"; hud.hidden = false;
+    sentFrames = 0; sentBytes = 0;
+    connect();
+    onCameraFrame();
+    try { await navigator.wakeLock?.request("screen"); } catch (_) { /* fine without */ }
+    toggle.textContent = "Stop"; toggle.className = "stop";
+    const track = mediaStream && mediaStream.getVideoTracks()[0];
+    if (track) { const st = track.getSettings(); $("usage").textContent = `Camera ${st.width}×${st.height} at ${Math.round(st.frameRate || 0)} fps`; }
+  } finally {
+    starting = false;
+    toggle.disabled = false;
+  }
+}
+
+function stop() {
+  running = false;
+  Object.values(streams).forEach((s) => s.close());
+  if (socket) { const ws = socket; socket = null; ws.onclose = null; setTimeout(() => ws.close(), 1500); }
+  if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+  video.pause(); video.srcObject = null; video.removeAttribute("src"); mediaStream = null;
+  for (const f of frames.values()) f.bitmap.close();
+  frames.clear(); ctx.clearRect(0, 0, overlay.width, overlay.height);
+  hud.hidden = true; stage.classList.add("synced");
+  empty.style.display = "grid"; empty.textContent = "Stopped. Press Start to reconnect.";
+  $("toggle").textContent = "Start"; $("toggle").className = "primary";
+}
+
+function fullscreen() { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen(); }
+
+$("toggle").addEventListener("click", () => (running ? stop() : start()));
+$("full").addEventListener("click", fullscreen);
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input[type=text]") || $("key-dlg").open || e.metaKey || e.ctrlKey) return;
+  if (e.key === "f" || e.key === "F") fullscreen();
+});
+$("mirror").addEventListener("change", () => stage.classList.toggle("mirror", $("mirror").checked));
+$("aspect").value = localStorage.getItem("liveAspect") === "square" ? "square" : "camera";
+$("aspect").addEventListener("change", applyAspect);
+applyAspect();
+for (const m of Object.values(MODELS)) if (m.minId) $(m.minId).addEventListener("input", () => { $(`${m.minId}-val`).textContent = num(m.minId).toFixed(2); });
+for (const s of Object.values(streams)) {
+  const live = () => socket && socket.readyState === WebSocket.OPEN;
+  s.on.addEventListener("change", () => {
+    s.card.classList.toggle("off", !s.on.checked);
+    s.hudRow.hidden = !s.on.checked;
+    if (live()) s.on.checked ? s.open() : s.close();
+    paintStatus();
+  });
+  s.lanesPick.addEventListener("change", () => { if (live() && s.on.checked) s.open(); paintStatus(); });   // new lane count: reopen
+  const form = s.card.querySelector("[data-prompt-form]");
+  if (form) form.addEventListener("submit", (e) => { e.preventDefault(); if (live() && s.on.checked) s.open(); });   // a new prompt is a new session
+}
+
+// ── the model picker: only what you add shows ───────────────────────────────────────
+let catalog = {};
+function refreshAddSelect() {
+  const sel = $("add-model"), opts = [];
+  for (const [n, m] of Object.entries(MODELS)) {
+    if (!streams[n].card.hidden || (Object.keys(catalog).length && !catalog[n])) continue;
+    const c = catalog[n], ready = !c || c.ready;
+    opts.push(`<option value="${n}"${ready ? "" : " disabled"}>${m.pick || m.label}${ready ? "" : " (starting up)"}</option>`);
+  }
+  sel.innerHTML = `<option value="">+ Add model</option>${opts.join("")}`;
+  sel.hidden = !opts.length;
+}
+function addModel(name) {
+  const s = streams[name]; if (!s) return;
+  s.card.hidden = false;
+  const used = Object.values(streams).reduce((t, o) => t + (o !== s && o.on.checked ? Number(o.lanesPick.value) : 0), 0);
+  s.lanesPick.value = String(Math.max(1, Math.min(MODELS[name].lanes, sessionLimit - used)));   // fit the key's session cap
+  if (!s.on.checked) { s.on.checked = true; s.on.dispatchEvent(new Event("change")); }
+  refreshAddSelect(); refreshDrawSources();
+}
+function removeModel(name) {
+  const s = streams[name];
+  if (s.on.checked) { s.on.checked = false; s.on.dispatchEvent(new Event("change")); }
+  s.card.hidden = true; s.history = [];
+  refreshAddSelect(); refreshDrawSources();
+}
+for (const s of Object.values(streams)) s.card.querySelector("[data-remove]").onclick = () => removeModel(s.name);
+$("add-model").addEventListener("change", (ev) => { const v = ev.target.value; if (v) addModel(v); });
+async function loadCatalog() {
+  try {
+    const r = await fetch(`/models?k=${encodeURIComponent(query.get("k") || "")}`), j = await r.json();
+    catalog = j.models || {};
+    for (const [n, c] of Object.entries(catalog)) if (c.price != null && MODELS[n]) MODELS[n].price = c.price;
+  } catch (_) { /* the built-in list stands */ }
+  refreshAddSelect();
+}
+// ── the API key: anonymous by default, or the user's own (kept by server.py, never sent back here) ──
+const kq = () => `?k=${encodeURIComponent(query.get("k") || "")}`;
+function paintKey() {
+  const anon = keyInfo.mode === "anonymous";
+  sessionLimit = keyInfo.sessions || (anon ? 1 : 5);   // a guess for a key; the gateway's refusal names the real limit (onStatus)
+  $("key-label").innerHTML = anon ? "<b>Anonymous</b> · add API key" : "Using <b>API key</b>";
+  $("key-btn").querySelector(".dot").style.background = anon ? "var(--warn)" : "var(--pose)";
+  $("key-path").textContent = keyInfo.save_to || ".env";
+  const canSave = keyInfo.can_save !== false;
+  $("key-save").disabled = !canSave; $("key-save").closest("label").hidden = !canSave;
+  $("key-why").textContent = canSave ? "The file stays on this computer and is gitignored. Leave this off to use the key for this run only."
+    : "Saving to a file is off when the page is served to other devices (--https, --tunnel). Set VLMRUN_API_KEY in .env instead.";
+  const cur = $("key-current");
+  cur.hidden = anon;
+  cur.textContent = anon ? "" : `Using your key ${keyInfo.hint}${keyInfo.source === "env-file" ? ` from ${keyInfo.env_file}` : keyInfo.source === "environment" ? " from VLMRUN_API_KEY" : " (this run only)"}. Paste another to replace it.`;
+  $("key-anon").textContent = anon ? "Continue anonymously" : "Switch to anonymous";
+  for (const s of Object.values(streams)) if (Number(s.lanesPick.value) > sessionLimit) s.lanesPick.value = String(sessionLimit);
+  paintStatus();
+}
+async function loadKey() {
+  try { keyInfo = await (await fetch(`/key${kq()}`)).json(); } catch (_) { /* server.py older or down: anonymous */ }
+  paintKey();
+}
+function openKey() {
+  $("key-err").textContent = ""; $("key-input").value = ""; $("key-input").classList.add("masked"); $("key-reveal").textContent = "Show";
+  $("key-save").checked = false;
+  $("key-dlg").showModal(); $("key-input").focus();
+}
+async function postKey(body) {
+  const btns = $("key-dlg").querySelectorAll(".actions button");
+  btns.forEach((b) => (b.disabled = true)); $("key-err").textContent = body.key ? "Checking the key with the gateway…" : "";
+  try {
+    const r = await fetch(`/key${kq()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (j.mode) keyInfo = j;
+    if (!r.ok) { $("key-err").textContent = j.error || `HTTP ${r.status}`; paintKey(); return false; }
+    const wasRunning = running;
+    if (wasRunning) stop();
+    paintKey(); loadCatalog();
+    if (wasRunning) empty.textContent = "Key changed. Press Start to reconnect.";
+    return true;
+  } catch (err) {
+    $("key-err").textContent = `Could not reach server.py: ${err.message}`; return false;
+  } finally { btns.forEach((b) => (b.disabled = false)); }
+}
+$("key-btn").addEventListener("click", openKey);
+$("key-reveal").addEventListener("click", () => { const show = $("key-input").classList.toggle("masked") === false; $("key-reveal").textContent = show ? "Hide" : "Show"; });
+$("key-input").addEventListener("copy", (e) => { if ($("key-input").classList.contains("masked")) e.preventDefault(); });   // hidden means hidden: no copying it back out
+$("key-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const key = $("key-input").value.trim();
+  if (!key) { $("key-err").textContent = "Paste a key first, or continue anonymously."; return; }
+  if (await postKey({ key, save: $("key-save").checked })) { $("key-input").value = ""; $("key-dlg").close(); }
+});
+$("key-anon").addEventListener("click", async () => {
+  if (keyInfo.mode === "anonymous" || await postKey({ mode: "anonymous" })) $("key-dlg").close();
+});
+$("key-dlg").addEventListener("close", () => { $("key-input").value = ""; localStorage.setItem("liveKeyAsked", "1"); });
+
+async function loadCredit() {   // drawn on the page only: the frames sent to the models never include it
+  try {
+    const { credit } = await (await fetch(`/info${kq()}`)).json();
+    const el = $("credit"), esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    el.innerHTML = (credit || []).map(([label, value]) => `<span>${label ? `<b>${esc(label)}:</b> ` : ""}${esc(value)}</span>`).join("");
+    el.hidden = !(credit || []).length;
+  } catch (_) { /* no credit */ }
+}
+
+(async () => {
+  loadCredit();
+  await loadKey();
+  addModel("sam");        // by default just SAM; everything else comes from the picker
+  loadCatalog();
+  requestAnimationFrame(render);
+  if (keyInfo.mode === "anonymous" && !localStorage.getItem("liveKeyAsked")) openKey();   // first visit with no key: say so once
+})();
+</script>
+</body>
+</html>

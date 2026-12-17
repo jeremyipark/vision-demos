@@ -16,6 +16,7 @@ Real-world computer vision demos.
 | **[golf](golf/)** | Breaks down one golf swing filmed from behind: segments the club and traces the clubhead's path, follows the ball off the tee, follows the swing's phases on a live timeline, and times its tempo. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 | **[seated_broad_jump](seated_broad_jump/)** | Finds every seated broad jump in a clip and measures it in meters, with a weight plate in shot as the ruler. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
 | **[kettlebell_swing](kettlebell_swing/)** | Counts kettlebell swings, measures each rep's peak bell velocity, hip angle and bell power, and averages every rep into one swing. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) |
+| **[real_time](real_time/)** | Run realtime models live in the browser using your webcam. Draw on the video with a tracked object. | [`sam3.1`](https://vlm.run/gateway/models/facebook-sam3.1) + [`vitpose-plus-large`](https://vlm.run/gateway/models/usyd-community-vitpose-plus-large) + 5 more |
 
 
 ### Rock Climbing 3D
@@ -100,6 +101,12 @@ Real-world computer vision demos.
   <a href="https://www.youtube.com/watch?v=917J5oOvcBM">▶ Watch on YouTube</a>
 </p>
 
+### Real-Time
+
+<p align="center">
+  <a href="real_time/"><img src="real_time/readme_images/real_time_demo_thumbnail.jpg" width="480" alt="A live webcam view with a cat drawn in red ink beside the person, SAM 3.1 at 30 fps and a LIVE badge in the corner"></a>
+</p>
+
 ## Run
 
 Each project has its own README with setup and instructions. To try them in a browser instead:
@@ -109,7 +116,7 @@ conda env create -f environment.yml && conda activate vision-demos   # or: pip i
 python app.py                                                        # -> http://127.0.0.1:7860
 ```
 
-Upload a clip, trim it, analyze. No API key needed (anonymous, rate-limited tier); paste a [VLM Run](https://app.vlm.run) key or set `VLMRUN_API_KEY` for higher limits. `rock_climbing_3d` (it needs a LiDAR capture), `push_ups`, `golf`, `seated_broad_jump` and `kettlebell_swing` aren't in the app. ffmpeg is required.
+Upload a clip, trim it, analyze. No API key needed (anonymous, rate-limited tier); paste a [VLM Run](https://app.vlm.run) key or set `VLMRUN_API_KEY` for higher limits. `rock_climbing_3d` (it needs a LiDAR capture), `push_ups`, `golf`, `seated_broad_jump` and `kettlebell_swing` aren't in the app. ffmpeg is required. `real_time` is live, so it has its own page instead: see [its README](real_time/).
 
 ## License
 
