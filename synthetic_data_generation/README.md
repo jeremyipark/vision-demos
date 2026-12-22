@@ -8,8 +8,13 @@ augment computer vision systems.
 |---|---|
 | **[street_scene](street_scene/)** | Renders a street in Blender in four weather conditions and measures how far traffic moves each frame's embedding from the empty street. |
 
-<p align="center">
-  <a href="street_scene/"><img src="readme_images/snowy_street_scene.jpg" width="720" alt="A rendered city street in falling snow with a bus, taxis and cars"></a>
-  <br>
-  Snowy street scene
-</p>
+<table>
+  <tr>
+    <td align="center"><img src="street_scene/readme_images/day.jpg" width="400" alt="Clear day street scene"><br>Clear day</td>
+    <td align="center"><img src="street_scene/readme_images/dusk.jpg" width="400" alt="Rainy dusk street scene"><br>Rainy dusk</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="street_scene/readme_images/night.jpg" width="400" alt="Night street scene"><br>Night</td>
+    <td align="center"><img src="street_scene/readme_images/snow.jpg" width="400" alt="Snow street scene"><br>Snow</td>
+  </tr>
+</table>
