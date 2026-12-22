@@ -1,0 +1,5 @@
+# Everything here is generated: frames, embeddings, videos and charts.
+data/
+results/
+outputs/
+final/

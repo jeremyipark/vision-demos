@@ -1,0 +1,9 @@
+{
+ "seconds": 23,
+ "vehicles": [
+  {"name": "red car", "type": "sedan", "color": [0.36, 0.008, 0.008], "lane": "near", "enter_s": 2.5, "speed_mps": 10.0},
+  {"name": "taxi", "type": "taxi", "color": [0.8, 0.34, 0.008], "lane": "far", "enter_s": 2.0, "speed_mps": 11.0},
+  {"name": "suv", "type": "suv", "color": [0.012, 0.05, 0.035], "lane": "near", "enter_s": 12.0, "speed_mps": 10.0},
+  {"name": "bus", "type": "bus", "color": [0.03, 0.12, 0.34], "lane": "far", "enter_s": 11.2, "speed_mps": 10.5}
+ ]
+}

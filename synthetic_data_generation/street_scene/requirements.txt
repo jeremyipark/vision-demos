@@ -1,0 +1,8 @@
+bpy==5.3.1
+numpy
+opencv-python-headless
+pillow
+matplotlib
+scikit-learn
+scipy
+websockets

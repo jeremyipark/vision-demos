@@ -1,0 +1,36 @@
+{
+ "seed": 12,
+ "fps": 24,
+ "resolution": [
+  960,
+  540
+ ],
+ "samples": 16,
+ "time_of_day": "dusk",
+ "wetness": 0.75,
+ "haze": 0.5,
+ "exposure": 0.0,
+ "glow": 0.01,
+ "camera": {
+  "location": [
+   -10.5,
+   -7.6,
+   3.7
+  ],
+  "look_at": [
+   4.6,
+   1.2,
+   1.75
+  ],
+  "lens_mm": 26
+ },
+ "street": {
+  "trees": true,
+  "street_lamps": true,
+  "fire_escapes": true,
+  "trash": true,
+  "parked_cars": 0,
+  "lit_windows": 0.42
+ },
+ "traffic": "building_up"
+}

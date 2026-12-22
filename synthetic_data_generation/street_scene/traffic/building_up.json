@@ -1,0 +1,26 @@
+{
+ "seconds": 24,
+ "vehicles": [
+  {"name": "red car", "type": "sedan", "color": [0.36, 0.008, 0.008], "lane": "near", "enter_s": 4.0, "speed_mps": 10.0},
+  {"name": "suv", "type": "suv", "color": [0.012, 0.05, 0.035], "lane": "near", "enter_s": 10.0, "speed_mps": 9.0},
+  {"name": "grey car", "type": "sedan", "color": [0.1, 0.1, 0.11], "lane": "near", "enter_s": 11.7, "speed_mps": 9.0},
+  {"name": "taxi", "type": "taxi", "color": [0.8, 0.34, 0.008], "lane": "far", "enter_s": 1.46, "speed_mps": 8.5},
+  {"name": "white car", "type": "sedan", "color": [0.55, 0.55, 0.54], "lane": "far", "enter_s": 3.06, "speed_mps": 8.5},
+  {"name": "near 1 sedan", "type": "sedan", "color": [0.1, 0.1, 0.11], "lane": "near", "enter_s": 14.2, "speed_mps": 8.0},
+  {"name": "near 2 suv", "type": "suv", "color": [0.16, 0.015, 0.02], "lane": "near", "enter_s": 15.55, "speed_mps": 8.0},
+  {"name": "near 3 taxi", "type": "taxi", "color": [0.8, 0.34, 0.008], "lane": "near", "enter_s": 17.15, "speed_mps": 8.0},
+  {"name": "near 4 sedan", "type": "sedan", "color": [0.05, 0.09, 0.13], "lane": "near", "enter_s": 18.45, "speed_mps": 8.0},
+  {"name": "near 5 bus", "type": "bus", "color": [0.03, 0.12, 0.34], "lane": "near", "enter_s": 19.9, "speed_mps": 8.0},
+  {"name": "near 6 suv", "type": "suv", "color": [0.012, 0.05, 0.035], "lane": "near", "enter_s": 22.45, "speed_mps": 8.0},
+  {"name": "near 7 sedan", "type": "sedan", "color": [0.03, 0.03, 0.034], "lane": "near", "enter_s": 23.95, "speed_mps": 8.0},
+  {"name": "far 1 suv", "type": "suv", "color": [0.42, 0.43, 0.44], "lane": "far", "enter_s": 6.06, "speed_mps": 8.5},
+  {"name": "far 2 sedan", "type": "sedan", "color": [0.02, 0.05, 0.16], "lane": "far", "enter_s": 7.46, "speed_mps": 8.5},
+  {"name": "far 3 bus", "type": "bus", "color": [0.03, 0.12, 0.34], "lane": "far", "enter_s": 8.81, "speed_mps": 8.5},
+  {"name": "far 4 taxi", "type": "taxi", "color": [0.8, 0.34, 0.008], "lane": "far", "enter_s": 11.21, "speed_mps": 8.5},
+  {"name": "far 5 sedan", "type": "sedan", "color": [0.16, 0.015, 0.02], "lane": "far", "enter_s": 12.51, "speed_mps": 8.5},
+  {"name": "far 6 suv", "type": "suv", "color": [0.22, 0.2, 0.16], "lane": "far", "enter_s": 14.01, "speed_mps": 8.5},
+  {"name": "far 7 sedan", "type": "sedan", "color": [0.05, 0.09, 0.13], "lane": "far", "enter_s": 15.36, "speed_mps": 8.5},
+  {"name": "far 8 taxi", "type": "taxi", "color": [0.8, 0.34, 0.008], "lane": "far", "enter_s": 16.76, "speed_mps": 8.5},
+  {"name": "far 9 sedan", "type": "sedan", "color": [0.012, 0.05, 0.035], "lane": "far", "enter_s": 18.06, "speed_mps": 8.5}
+ ]
+}

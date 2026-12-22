@@ -1,0 +1,43 @@
+{
+ "trigger_line_x": 12.0,
+ "scenes": [
+  {
+   "name": "day",
+   "title": "Clear day",
+   "set": {
+    "time_of_day": "day",
+    "wetness": 0.0,
+    "haze": 0.3
+   },
+   "falling": null
+  },
+  {
+   "name": "dusk",
+   "title": "Rainy dusk",
+   "set": {
+    "time_of_day": "dusk",
+    "wetness": 0.85
+   },
+   "falling": "rain"
+  },
+  {
+   "name": "night",
+   "title": "Night",
+   "set": {
+    "time_of_day": "night",
+    "wetness": 0.35
+   },
+   "falling": null
+  },
+  {
+   "name": "snow",
+   "title": "Snow",
+   "set": {
+    "time_of_day": "snow",
+    "wetness": 0.5,
+    "haze": 0.7
+   },
+   "falling": "snow"
+  }
+ ]
+}
