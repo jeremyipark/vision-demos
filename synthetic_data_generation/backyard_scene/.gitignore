@@ -1,0 +1,7 @@
+# Everything here is generated: frames, embeddings, videos and charts.
+data/
+results/
+outputs/
+final/
+# reference clips of real deer (55 MB)
+*.mov

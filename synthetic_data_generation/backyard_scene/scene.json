@@ -1,0 +1,25 @@
+{
+ "seed": 12,
+ "seconds": 15,
+ "show_s": [1.0, 14.6],
+ "fps": 24,
+ "resolution": [1280, 720],
+ "samples": 24,
+ "exposure": 0.0,
+ "glow": 0.02,
+ "camera": {"location": [0.0, 0.0, 2.3], "look_at": [0.0, 10.0, 0.75], "lens_mm": 38},
+ "sun": {"azimuth_deg": 218, "elevation_deg": 43},
+ "breeze": 1.0,
+ "deer": {
+  "enter_s": 1.4,
+  "stop_s": 5.0,
+  "graze_step_s": 7.4,
+  "look_up_s": 10.4,
+  "bolt_s": 12.0,
+  "walk_mps": 1.1,
+  "run_mps": 6.6,
+  "graze_at": [-0.35, 5.8],
+  "walk_heading_deg": -5,
+  "run_heading_deg": 9
+ }
+}

@@ -7,6 +7,7 @@ augment computer vision systems.
 | Project | What it does |
 |---|---|
 | **[street_scene](street_scene/)** | Renders a street in Blender in four weather conditions and measures how far traffic moves each frame's embedding from the empty street. |
+| **[backyard_scene](backyard_scene/)** | Renders a deer visiting a North Carolina backyard in Blender and shows each frame's embedding move away from the empty yard and back. |
 
 <table>
   <tr>
@@ -16,5 +17,9 @@ augment computer vision systems.
   <tr>
     <td align="center"><img src="street_scene/readme_images/night.jpg" width="400" alt="Night street scene"><br>Night</td>
     <td align="center"><img src="street_scene/readme_images/snow.jpg" width="400" alt="Snow street scene"><br>Snow</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="backyard_scene/readme_images/empty.jpg" width="400" alt="Empty backyard"><br>Empty backyard</td>
+    <td align="center"><img src="backyard_scene/readme_images/grazing.jpg" width="400" alt="Doe grazing in the backyard"><br>Doe grazing</td>
   </tr>
 </table>
