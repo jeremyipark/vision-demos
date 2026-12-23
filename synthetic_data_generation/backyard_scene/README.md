@@ -6,12 +6,11 @@ see how far she moves it from the empty yard.
 
 <table>
   <tr>
-    <td align="center"><img src="readme_images/empty.jpg" width="400" alt="Empty yard"><br>Empty</td>
-    <td align="center"><img src="readme_images/walking.jpg" width="400" alt="Doe walking in"><br>Walking in</td>
+    <td align="center"><img src="readme_images/no_deer.jpg" width="400" alt="Backyard with no deer"></td>
+    <td align="center"><img src="readme_images/deer.jpg" width="400" alt="Deer grazing in the backyard"></td>
   </tr>
   <tr>
-    <td align="center"><img src="readme_images/grazing.jpg" width="400" alt="Doe grazing"><br>Grazing</td>
-    <td align="center"><img src="readme_images/running.jpg" width="400" alt="Doe running"><br>Running</td>
+    <td align="center" colspan="2">Backyard scene</td>
   </tr>
 </table>
 

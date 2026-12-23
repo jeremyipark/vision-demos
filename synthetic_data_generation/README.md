@@ -19,7 +19,10 @@ augment computer vision systems.
     <td align="center"><img src="street_scene/readme_images/snow.jpg" width="400" alt="Snow street scene"><br>Snow</td>
   </tr>
   <tr>
-    <td align="center"><img src="backyard_scene/readme_images/empty.jpg" width="400" alt="Empty backyard"><br>Empty backyard</td>
-    <td align="center"><img src="backyard_scene/readme_images/grazing.jpg" width="400" alt="Doe grazing in the backyard"><br>Doe grazing</td>
+    <td align="center"><img src="backyard_scene/readme_images/no_deer.jpg" width="400" alt="Backyard with no deer"></td>
+    <td align="center"><img src="backyard_scene/readme_images/deer.jpg" width="400" alt="Deer grazing in the backyard"></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">Backyard scene</td>
   </tr>
 </table>
