@@ -8,6 +8,7 @@ augment computer vision systems.
 |---|---|
 | **[street_scene](street_scene/)** | Renders a street in Blender in four weather conditions and measures how far traffic moves each frame's embedding from the empty street. |
 | **[backyard_scene](backyard_scene/)** | Renders a deer visiting a North Carolina backyard in Blender and shows each frame's embedding move away from the empty yard and back. |
+| **[kitchen_robot](kitchen_robot/)** | Renders a white home robot on wheels folding laundry in a Blender kitchen, with simulated cloth and SAM 3.1 labels. |
 
 <table>
   <tr>
@@ -24,5 +25,8 @@ augment computer vision systems.
   </tr>
   <tr>
     <td align="center" colspan="2">Backyard scene</td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="kitchen_robot/readme_images/auto_labeled.jpg" width="400" alt="The robot folding a towel, seen from its own eyes, with SAM 3.1 labels on the arms, towel and tableware"><br>Kitchen robot, labeled with SAM 3.1</td>
   </tr>
 </table>

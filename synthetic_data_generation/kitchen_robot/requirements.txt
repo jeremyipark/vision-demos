@@ -1,0 +1,4 @@
+bpy==5.3.1
+numpy
+opencv-python-headless
+scipy
