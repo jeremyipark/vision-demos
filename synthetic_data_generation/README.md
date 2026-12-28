@@ -6,7 +6,7 @@ augment computer vision systems.
 
 | Project | What it does |
 |---|---|
-| **[kitchen_robot](kitchen_robot/)** | Renders a white home robot on wheels folding laundry in a Blender kitchen, with simulated cloth and SAM 3.1 labels. |
+| **[kitchen_robot](kitchen_robot/)** | Renders a white home robot on wheels folding laundry in a Blender kitchen, with simulated cloth and SAM 3.1 labels. [action_labeling](kitchen_robot/action_labeling/) names each action in the video with Qwen 4. |
 | **[street_scene](street_scene/)** | Renders a street in Blender in four weather conditions and measures how far traffic moves each frame's embedding from the empty street. |
 | **[backyard_scene](backyard_scene/)** | Renders a deer visiting a North Carolina backyard in Blender and shows each frame's embedding move away from the empty yard and back. |
 
@@ -15,6 +15,7 @@ augment computer vision systems.
 <table>
   <tr>
     <td align="center"><img src="kitchen_robot/readme_images/auto_labeled.jpg" width="400" alt="The robot folding a towel, seen from its own eyes, with SAM 3.1 labels on the arms, towel and tableware"><br>Kitchen robot, labeled with SAM 3.1</td>
+    <td align="center"><a href="kitchen_robot/action_labeling/"><img src="kitchen_robot/action_labeling/readme_images/thumbnail.jpg" width="400" alt="The robot folding a towel with masks on the arms, towels and tableware, and an Action Timeline below"></a><br>Actions labeled with Qwen 4</td>
   </tr>
 </table>
 

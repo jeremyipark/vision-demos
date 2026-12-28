@@ -1,8 +1,11 @@
 # Kitchen robot
 
-<p align="center">
-  <img src="readme_images/auto_labeled.jpg" width="600" alt="The robot folding a towel, seen from its own eyes, with SAM 3.1 labels on the arms, towel and tableware">
-</p>
+<table>
+  <tr>
+    <td align="center"><img src="readme_images/auto_labeled.jpg" width="400" alt="The robot folding a towel, seen from its own eyes, with SAM 3.1 labels on the arms, towel and tableware"><br>Objects labeled with SAM 3.1</td>
+    <td align="center"><a href="action_labeling/"><img src="action_labeling/readme_images/thumbnail.jpg" width="400" alt="The robot folding a towel with masks on the arms, towels and tableware, and an Action Timeline below"></a><br><a href="action_labeling/">Actions labeled with Qwen 4</a></td>
+  </tr>
+</table>
 
 A home robot folds laundry in a Blender kitchen with simulated cloth, and [SAM 3.1](https://vlm.run/gateway/models/facebook-sam3.1)
 labels the rendered video through the [VLM Run Gateway](https://www.vlm.run/gateway). The kitchen is inspired by the
@@ -22,6 +25,8 @@ python segment.py --video data/laundry_robot.mp4     # -> data/laundry_robot_sam
 
 For the other scenes, use `basket` in place of `slow`, or leave it off; `render.py` prints the video path to label.
 Settings are in `config.json`.
+
+[action_labeling](action_labeling/) labels each action in the folding video, such as grasp, fold and lift, with Qwen 4.
 
 <table>
   <tr>
